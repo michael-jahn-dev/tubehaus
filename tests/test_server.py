@@ -94,14 +94,14 @@ class ClientDefaults(unittest.TestCase):
 
 
 class LocalizedTitle(unittest.TestCase):
-    def test_watch_page_title_comes_before_the_uploaded_one(self):
+    def test_uploaded_title_comes_before_the_translated_one(self):
         vd = {"title": "Sonic tiene cosas que NO tienen ningún sentido"}
         primary = {"title": {"runs": [{"text": "أشياء في Sonic لا منطق لها"}]}}
-        self.assertEqual(ts.eng_title(vd, primary), "أشياء في Sonic لا منطق لها")
+        self.assertEqual(ts.eng_title(vd, primary), vd["title"])
 
-    def test_uploaded_title_when_the_watch_page_has_none(self):
-        vd = {"title": "Sonic tiene cosas que NO tienen ningún sentido"}
-        self.assertEqual(ts.eng_title(vd, {}), vd["title"])
+    def test_the_watch_page_title_when_that_is_all_there_is(self):
+        primary = {"title": {"runs": [{"text": "أشياء في Sonic لا منطق لها"}]}}
+        self.assertEqual(ts.eng_title({}, primary), "أشياء في Sonic لا منطق لها")
         self.assertEqual(ts.eng_title({}, {}), "")
 
 

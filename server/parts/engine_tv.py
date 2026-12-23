@@ -287,9 +287,10 @@ eng_futs_lk = threading.Lock()
 
 
 def eng_title(vd, primary):
-    """the title as YouTube shows it in the asked language (hl): the watch page's (next) is in it, as in YouTube's
-    lists; the player's (videoDetails) is the one the video was uploaded with, so it is only the fallback (#384)"""
-    return _txt(primary.get("title")) or vd.get("title") or ""
+    """the title the video was uploaded with (videoDetails), as the subscriptions show it. The watch page's (next) is
+    in the asked language, often YouTube's own translation, so it is only the fallback (upstream has it the other
+    way round, #384)"""
+    return vd.get("title") or _txt(primary.get("title")) or ""
 
 
 def eng_video(vid, hl="", gl="", fast=False):
