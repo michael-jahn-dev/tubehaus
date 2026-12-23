@@ -73,7 +73,8 @@ export function addAccount() {
   stopAll();
   // the server adds the next sign-in to who is here instead of replacing them (auth.html takes this back on Cancel)
   document.cookie = "th_add=1; Path=/api/p/auth; Max-Age=900; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "");
-  location.href = "/login?add=1&r=%2F";
+  // from "Who's watching?" Cancel leads back to it, not on as whoever was last (1: it has to be answered, 2: it can be closed)
+  location.href = "/login?add=1&r=%2F" + (who ? "&who=" + (canClose ? 2 : 1) : "");
 }
 /** after signing out: the server's answer names who is still signed in here, if anyone */
 export function signedOut(d, to = "/login") {
@@ -161,7 +162,7 @@ export function initPeople({ stop, pause }) {
     session.set(MUST, null);
     const asked = session.get(ASKED);
     session.set(ASKED, "1");
-    if (must || (many && onTV() && !asked && location.pathname !== "/watch")) openWho({ cancel: false });
+    if (must || (many && onTV() && !asked && location.pathname !== "/watch")) openWho({ cancel: must === "2" });
     else closeWho();
     if (!many || !onTV()) return;
     const me = document.createElement("button");

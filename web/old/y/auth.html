@@ -165,8 +165,13 @@ ready.then(() => {
   const notAdding = () => {
     document.cookie = "th_add=; Path=/api/p/auth; Max-Age=0; SameSite=Lax";
   };
+  const asked = adding && (new URLSearchParams(location.search).get("who") || "").replace(/[^12]/g, "");
   const cancel = () => {
     notAdding();
+    if (asked) try {
+      sessionStorage.setItem("yt.whoMust", asked);
+    } catch (e) {
+    }
     location.replace(new URL(back, location.origin).href);
   };
   if (!adding) notAdding();
@@ -177,7 +182,7 @@ ready.then(() => {
       cancel();
     }
   });
-  const q = "?r=" + encodeURIComponent(back) + (adding ? "&add=1" : "");
+  const q = "?r=" + encodeURIComponent(back) + (adding ? "&add=1" + (asked ? "&who=" + asked : "") : "");
   const approving = /^\/(activate|y\/activate\.html|api\/p\/auth\/app)([/?#]|$)/.test(back);
   const onTV = (() => {
     let s = "auto";

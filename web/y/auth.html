@@ -159,13 +159,18 @@
   // The page that led here has said so in a cookie; leaving takes it back, and so does any other visit to this page
   const adding = new URLSearchParams(location.search).get("add") === "1";
   const notAdding = () => { document.cookie = "th_add=; Path=/api/p/auth; Max-Age=0; SameSite=Lax"; };
-  const cancel = () => { notAdding(); location.replace(new URL(back, location.origin).href); };
+  const asked = adding && (new URLSearchParams(location.search).get("who") || "").replace(/[^12]/g, "");
+  const cancel = () => {
+    notAdding();
+    if (asked) try { sessionStorage.setItem("yt.whoMust", asked); } catch { }     // it came from "Who's watching?"
+    location.replace(new URL(back, location.origin).href);
+  };
   if (!adding) notAdding();
   else addEventListener("keydown", (e) => {
     const typing = /^(INPUT|SELECT)$/.test(e.target.tagName) && e.target.value;
     if (e.keyCode === 461 || e.keyCode === 10009 || e.key === "GoBack" || e.key === "BrowserBack" || (e.key === "Escape" && !typing)) { e.preventDefault(); cancel(); }
   });
-  const q = "?r=" + encodeURIComponent(back) + (adding ? "&add=1" : "");
+  const q = "?r=" + encodeURIComponent(back) + (adding ? "&add=1" + (asked ? "&who=" + asked : "") : "");
   // signing in with a code (codesignin.js): this device shows a code, a phone that is signed in allows it. Not for
   // someone signing in on the phone to allow something, and on a TV it opens by itself (no on-screen keyboard)
   const approving = /^\/(activate|y\/activate\.html|api\/p\/auth\/app)([/?#]|$)/.test(back);
