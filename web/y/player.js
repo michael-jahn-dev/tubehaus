@@ -109,15 +109,33 @@ async function sponsorSegments(id) {
 }
 
 // The playback engine (785 KB) is loaded once, when a video is first opened. On the first screen a weak TV would freeze for seconds.
-// an LG TV app asks the TV itself for another speed (setRate): the answer of its media service, null elsewhere
-const tvSpeed = /Web0S|webOS/i.test(navigator.userAgent) && window.PalmServiceBridge ? (mediaId, playRate) => new Promise((ok) => {
-  const t = setTimeout(() => ok({ errorText: "timeout" }), 3000);
+// an LG TV app asks the TV's media service (setRate): its answer, never a rejection
+const LUNA = /Web0S|webOS/i.test(navigator.userAgent) && !!window.PalmServiceBridge;
+const bridges = new Set();       // held until they answer: one that is collected before never does
+const luna = (method, args) => new Promise((ok) => {
+  let b = null;
+  const done = (r) => { clearTimeout(t); bridges.delete(b); ok(r); };
+  const t = setTimeout(() => done({ errorText: method + ": timeout" }), 3000);
   try {
-    const b = tvSpeed.bridge = new window.PalmServiceBridge();
-    b.onservicecallback = (m) => { clearTimeout(t); try { ok(JSON.parse(m)); } catch { ok({ errorText: String(m) }); } };
-    b.call("luna://com.webos.media/setPlayRate", JSON.stringify({ mediaId, playRate, audioOutput: true }));
-  } catch (e) { clearTimeout(t); ok({ errorText: e.message }); }
-}) : null;
+    bridges.add(b = new window.PalmServiceBridge());
+    b.onservicecallback = (m) => { let r; try { r = JSON.parse(m); } catch { r = { errorText: String(m) }; } done(r); };
+    b.call("luna://com.webos.media/" + method, JSON.stringify(args));
+  } catch (e) { done({ errorText: e.message }); }
+});
+// the video's id at the service: from the video itself, else (webOS 25 keeps it back for these streams) the
+// running one of this app in the service's list
+async function mediaId(v) {
+  if (v.mediaId) return { id: v.mediaId };
+  const r = await luna("getActivePipelines", {}), all = [];
+  const walk = (x) => { if (!x || typeof x !== "object") return; const id = x.mediaId || x.id; if (typeof id === "string" && id) all.push({ id, app: String(x.appId || "") }); Object.values(x).forEach(walk); };
+  walk(r);
+  const it = all.find((x) => /tubehaus/i.test(x.app)) || (all.length === 1 ? all[0] : null);
+  return it || { errorCode: r.errorCode, errorText: r.errorText || `no mediaId, ${all.length} pipelines` };
+}
+const tvSpeed = LUNA ? async (v, playRate) => {
+  const m = await mediaId(v);
+  return m.id ? luna("setPlayRate", { mediaId: m.id, playRate, audioOutput: true }) : m;
+} : null;
 let shakaP = null;
 export function loadShaka() {
   if (window.shaka) return Promise.resolve();
@@ -982,7 +1000,7 @@ export class Player {
       this.setIcons();
     });
     // the TV may go back to normal speed after a pause, a seek or a new stream
-    if (tvSpeed) v.addEventListener("playing", () => { if (this.tvRate && this.tvRate !== 1 && v.mediaId) tvSpeed(v.mediaId, this.tvRate); });
+    if (tvSpeed) v.addEventListener("playing", () => { if (this.tvRate && this.tvRate !== 1) tvSpeed(v, this.tvRate); });
     v.addEventListener("ratechange", () => {
       // held down for 2x, still loading or a late event for the rate the load set: not a speed to keep
       if (tvSpeed) return;       // the video itself stays at 1 there (setRate)
@@ -1432,16 +1450,16 @@ export class Player {
   // and sound together. The service knows the video by its mediaId, there a moment after the video starts
   setRate(r, quiet = false) {
     const v = this.video;
-    if (!tvSpeed || this.native && !v.mediaId) { v.playbackRate = r; return; }
+    if (!tvSpeed) { v.playbackRate = r; return; }
     const info = this.info, was = this.tvRate, n = this.rateN = (this.rateN || 0) + 1;
     this.tvRate = r;
     let tries = 0;
     const go = async () => {
       if (n !== this.rateN || this.info !== info) return;
-      const res = v.mediaId ? await tvSpeed(v.mediaId, r) : { errorText: "no mediaId" };
+      const res = await tvSpeed(v, r);
       if (n !== this.rateN || this.info !== info) return;
       if (res.returnValue) { if (!quiet) this.ratePicked(r); return; }
-      if (++tries < (v.mediaId ? 4 : 20)) { setTimeout(go, 500); return; }
+      if (++tries < (quiet ? 12 : 4)) { setTimeout(go, 500); return; }
       console.warn("setPlayRate", res);
       this.tvRate = was;
       if (!quiet) toast(`${$t("이 TV에서는 재생 속도를 바꿀 수 없어요")} (${res.errorCode ?? ""} ${res.errorText || "?"})`, null, null, 8000);
