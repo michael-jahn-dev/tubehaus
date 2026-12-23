@@ -28,6 +28,12 @@ async def main():
     await ende(); await k("Escape"); ok("Zurueck bricht ab",await p.locator(".ytp-end.show").count()==0 and "vid00000003" in p.url)
     await ende(); await k("Enter"); await p.wait_for_timeout(1500); ok("OK: naechstes","vid00000003" not in p.url,p.url)
     await k("ArrowDown"); await P("player.openMenu('main')"); await p.wait_for_timeout(300); await S("pmenu"); a0=await p.evaluate("(async()=>(await import('/y/util.js')).settings.autoplay)()"); await p.evaluate("document.querySelector('.ytp-menu [data-a=autoplay]').click()"); ok("Autoplay schaltet",a0!=await p.evaluate("(async()=>(await import('/y/util.js')).settings.autoplay)()")); await p.evaluate("document.querySelector('.ytp-menu [data-a=autoplay]').click()")
+    # Autoplay in einer Playlist: aus heisst aus
+    for an in (False,True):
+        await p.goto(O+"/watch?v=vid00000003&list=WL&index=4"); await p.wait_for_timeout(3500); await P("player.openMenu('main')"); await p.wait_for_timeout(300)
+        if an!=await p.evaluate("(async()=>(await import('/y/util.js')).settings.autoplay)()"): await p.evaluate("document.querySelector('.ytp-menu [data-a=autoplay]').click()")
+        await P("player.closeMenu()"); await P("player.play()"); await P("player.video.currentTime=player.video.duration-1.2"); await p.wait_for_timeout(5000)
+        ok("Playlist, Autoplay "+("an: weiter" if an else "aus: bleibt stehen"),("vid00000003" not in p.url)==an and (an or await P("player.ended")),p.url)
     # Shorts
     await p.goto(O+"/shorts"); await p.wait_for_timeout(3000); u=p.url; print("Shorts",u,await F()); await k("ArrowRight"); ok("Shorts rechts: Knoepfe","like" in await F(),await F()); await S("sho"); await k("ArrowDown","ArrowDown"); ok("Kommentare","cmt" in await F(),await F()); await k("Enter"); await p.wait_for_timeout(900); ok("Blatt offen",await p.locator(".sheet").count()==1); await S("sheet"); await k("ArrowDown","Escape"); ok("Blatt zu",await p.locator(".sheet").count()==0); await k("ArrowLeft"); ok("zurueck zum Video","ytp" in await F(),await F()); await k("ArrowDown"); await p.wait_for_timeout(1800); ok("runter: naechster Short",p.url!=u,(u,p.url)); u2=p.url; await k("ArrowUp"); await p.wait_for_timeout(1800); ok("hoch: zurueck",p.url==u,p.url); await k("ArrowLeft"); ok("links: Leiste",(await F()).startswith("rail"),await F()); await k("ArrowRight"); ok("wieder Video","ytp" in await F(),await F())
     # offline

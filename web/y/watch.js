@@ -134,6 +134,8 @@ player.on.ended = () => {
   W.watchedSession.add(W.id);
   saveProgress(true);
   flushRecSig();
+  // off means off, in a playlist and the queue too: the video stays at its end
+  if (!settings.autoplay) return;
   // its place in the list not found yet, or the next one's page still coming: on to it when it's there (placeInList)
   if (W.plWait || (W.pl?.more && W.pl.next && !nextItem())) {
     W.plEnded = W.id;
@@ -144,7 +146,6 @@ player.on.ended = () => {
   if (!n) return;
   const inList = !!W.pl || (queue.get().length && queue.get().some((x) => x.id === W.id));
   if (inList) return goWatch(n.href);               // in a playlist: just the next item
-  if (!settings.autoplay) return;
   player.showEnd(n.v, 8, () => goWatch(n.href));
 };
 player.on.reload = async (id, t) => {
