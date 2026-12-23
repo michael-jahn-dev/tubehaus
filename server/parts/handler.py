@@ -272,9 +272,10 @@ class H(BaseHTTPRequestHandler):
         value = "".join(c for c in value if c in "abcdefghijklmnopqrstuvwxyz0123456789_.~")
         return f"{name}={value}; Path=/; Max-Age={int(max_age) if value else 0}; {flags}"
 
-    def people_lines(self, people):
-        """the Set-Cookie line that keeps these people; none when it is one person and always was"""
-        value = "~".join(tok for _, tok in people[-PEOPLE_MAX:]) if len(people) > 1 else ""
+    def people_lines(self, people, guest=False):
+        """the Set-Cookie line that keeps these people; none when it is one person and always was.
+        guest: nobody of them is in use now (HT_GUESTS), so even one has to be kept there"""
+        value = "~".join(tok for _, tok in people[-PEOPLE_MAX:]) if len(people) > 1 or (guest and people) else ""
         if not value and not self.cookie_value(PEOPLE_COOKIE):
             return ()
         return (self.session_line(PEOPLE_COOKIE, value, SESSION_DAYS * 86400),)
@@ -410,16 +411,42 @@ class H(BaseHTTPRequestHandler):
             acc = settings_access(who, None, self.client_ip()) if not setup["needed"] else "setup"
             linked = bool(who and OIDC and (jload(USERS, {}).get(who) or {}).get("oidc"))
             people, lines = [], ()
+            if GUESTS and not self._mine and self.cookie_value(PEOPLE_COOKIE):    # a guest is watching: who can come back
+                before = self.people()
+                people = [(u, session_renewed(t)) for u, t in before]
+                if people != before:
+                    lines = self.people_lines(people, guest=True)
             if ACCOUNTS and self._mine:
                 # each page load asks this: the sessions of everyone in this browser get their full time again (once a day)
                 before = self.people()
                 people = [(u, session_renewed(t)) for u, t in before]
                 if people != before:
                     lines = (self.session_line(COOKIE, dict(people)[who], SESSION_DAYS * 86400),) + self.people_lines(people)
-            return self.send(200, {"people": [u for u, _ in people],
+            return self.send(200, {"people": [u for u, _ in people], "faces": {u: face_of(u) for u, _ in people if face_of(u)},
                                    "accounts": ACCOUNTS, "user": who, "guests": GUESTS, "sso_linked": linked,
                                    "sso": OIDC_NAME if OIDC else None, "passwords": not OIDC_ONLY, "invite_only": INVITE_ONLY,
                                    "code_sign_in": ACCOUNTS, "settings": acc if acc in ("ok", "password", "setup") else None}, also=lines)
+        if ACCOUNTS and p.endswith("/api/p/auth/face"):        # a photo of someone signed in in this browser
+            user = self.qs().get("u", "")
+            path = face_file(user) if user in dict(self.people()) and face_of(user).startswith("f:") else None
+            try:
+                with open(path or "", "rb") as f:
+                    data = f.read(FACE_MAX + 1)
+            except OSError:
+                data = b""
+            if not face_type(data):
+                return self.send(404, {"error": "No picture"})
+            self.send_response(200)
+            self.send_header("Content-Type", face_type(data))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", "default-src 'none'")
+            self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+            self.send_header("Cache-Control", "private, max-age=31536000, immutable")     # its address has the time in it
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(data)
+            return
         if ACCOUNTS and p.endswith("/api/p/auth/signins"):     # the account's own recent sign-ins (Settings)
             who = _req.user
             if not who:
@@ -686,8 +713,12 @@ class H(BaseHTTPRequestHandler):
                 if code != 200:
                     return self.send(code, d)
             return self.send_signed_out({"ok": True})
+        if ACCOUNTS and p.endswith("/api/p/auth/face"):
+            return self.send(*(face_set(_req.user, body) if _req.user else (401, {"error": "Please sign in"})))
         if ACCOUNTS and p.endswith("/api/p/auth/switch"):    # someone else signed in in this browser
             people, user = self.people(), str(body.get("user", ""))
+            if body.get("guest") is True and GUESTS:         # nobody: their sessions wait
+                return self.send_cookie(200, {"ok": True, "guest": True}, "", 0, also=self.people_lines(people, guest=True))
             tok = dict(people).get(user)
             if not tok:                                      # signed out everywhere, or not used for too long
                 return self.send(404, {"error": "This account has to sign in again"}, also=self.people_lines(people))

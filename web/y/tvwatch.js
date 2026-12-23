@@ -315,6 +315,14 @@ const DIR = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "
 export function watchKey(e) {
   const k = e.key, dir = DIR[k], ok = k === "Enter" || k === "Accept" || k === "Select" || k === " ";
   if (!bar || !(dir || ok) || !player.info || player.mode === "shorts") return false;
+  const end = root().querySelector(".ytp-end.show");
+  if (end && !D) {                                       // the next video is about to start: now, or not at all
+    const bs = [...end.querySelectorAll(".nx-b button")], i = bs.indexOf(document.activeElement);
+    if (ok) { if (!e.repeat) (bs[i] || end.querySelector(".go")).click(); }
+    else if (dir === "left" || dir === "right") bs[Math.max(0, Math.min(bs.length - 1, i + (dir === "right" ? 1 : -1)))]?.focus({ preventScroll: true });
+    else end.querySelector(".go").focus({ preventScroll: true });
+    return true;
+  }
   if (D) { detailsKey(dir, ok, e.repeat); return true; }
   const cur = document.activeElement;
   lastKey = Date.now();
@@ -350,8 +358,26 @@ export function watchKey(e) {
   return true;
 }
 
+/** Back while the next video is announced: not that one */
+export function endBack() {
+  const c = root().querySelector(".ytp-end.show .cancel");
+  if (!c || D) return false;
+  c.click();
+  return true;
+}
+
 export function initTvWatch() {
   buildBar();
+  const showEnd = player.showEnd.bind(player);
+  player.showEnd = (next, s, onGo, onCancel) => {
+    showEnd(next, s, onGo, () => { onCancel?.(); root().focus({ preventScroll: true }); showBar(); });
+    const pic = root().querySelector(".ytp-end .nx-card img");
+    if (pic && next) {
+      pic.onerror = () => { pic.onerror = null; pic.src = `/vi/${next.id}/hqdefault.jpg`; };
+      pic.src = `/vi/${next.id}/hq720.jpg`;
+    }
+    if (!D) root().querySelector(".ytp-end.show .go")?.focus({ preventScroll: true });
+  };
   // the bar goes away a while after the last key, wherever the focus is in it; the video has the keys again
   player.hideCtl = () => {
     if (player.menuOpen || player.scrubbing || D) return;

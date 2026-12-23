@@ -1294,6 +1294,7 @@ export class Player {
         this.native || (this.live && !this.tracks().length) ? "" : row("go:quality", "tune", $t("화질"), this.qLabel(t)),
         auds.length > 1 ? row("go:audio", "audio", $t("오디오 트랙"), esc(this.curAudio()?.label || "")) : "",
         row("go:sleep", "timer", $t("수면 타이머"), sleepTxt),
+        tog("autoplay", "next", $t("자동재생"), settings.autoplay),
         tog("loop", "loop", $t("반복 재생"), v.loop),
         tog("stats", "info", $t("전문가용 통계"), this.statsOn),
       ].join("");
@@ -1333,6 +1334,12 @@ export class Player {
     const v = this.video;
     if (a.startsWith("go:")) return this.openMenu(a.slice(3));
     if (a === "ambient") { settings.ambient = !settings.ambient; this.on.ambient?.(); return this.openMenu("main"); }
+    if (a === "autoplay") {
+      settings.autoplay = !settings.autoplay;
+      document.querySelectorAll(".autosw input").forEach((x) => (x.checked = settings.autoplay));   // the one beside the video
+      this.setIcons();
+      return this.openMenu("main");
+    }
     if (a === "loop") { v.loop = !v.loop; this.flash(v.loop ? $t("반복 재생 켜짐") : $t("반복 재생 꺼짐")); return this.openMenu("main"); }
     if (a === "stats") { this.statsOn = !this.statsOn; this.q(".ytp-stats").classList.toggle("show", this.statsOn); return this.closeMenu(); }
     if (a === "speed") { v.playbackRate = +val; this.flash(val + "x"); return this.closeMenu(); }
@@ -1519,12 +1526,15 @@ export class Player {
     // drawing (progress bar, captions) runs in rAF only while the page is visible,
     // skipping, the sleep timer and the clock run on a timer so they work with the screen off (background playback)
     let lastStats = 0;
+    this.tv = document.documentElement.classList.contains("tv");
     const draw = () => {
       // no video: look again in a quarter second instead of running every frame for nothing
       if (!this.info) { setTimeout(() => requestAnimationFrame(draw), 250); return; }
-      requestAnimationFrame(draw);
-      const now = performance.now();
-      if (this.root.classList.contains("ctl") || this.scrubbing || this.mode === "mini" || this.mode === "shorts") this.paintProgress(this.hoverT);
+      const now = performance.now(), open = this.root.classList.contains("ctl") || this.scrubbing;
+      // a TV's small processor: ten pictures a second are plenty for captions and a clock, only seeking needs them all
+      if (!this.tv || this.scrubbing) requestAnimationFrame(draw);
+      else setTimeout(() => requestAnimationFrame(draw), this.video.paused && !open ? 250 : 100);
+      if (open || this.mode === "mini" || this.mode === "shorts") this.paintProgress(this.hoverT);
       this.renderCaption();
       if (this.statsOn && now - lastStats > 500) { lastStats = now; this.renderStats(); }
     };

@@ -1,4 +1,5 @@
 // List pages: home, search, channel, playlist, subscriptions, history, you, trending, settings
+import { face, faceDialog } from "./faces.js";
 import { signedOut } from "./people.js";
 import { $, $$, el, esc, icon, api, lib, settings, local, toast, incognito, fmtTime, fmtViews, ago, thumb, normVideo, pickThumb, localUrl, safeHtml, linkify, dropCache, PUBLIC, GUEST, localLibrary, IPHONE, IPAD, siteName, KEEP, kept, modeReady, SERVER_SETTINGS, SERVER_VERSION, releaseUrl } from "./util.js";
 import { state, card, metaLine, chAvatar, channelCard, playlistCard, norm, remember, known, fillProgress, clearWatchedCache, infinite, avatar, subBtn, isSub, navigate, popup, mi, videoMenu, dialog, loadLib, setList, pageCleanup, renderGuideSubs, blockChannel, confirmDialog, refresh } from "./core.js";
@@ -1236,8 +1237,9 @@ export function settingsPage(page) {
   // signed-in account on an instance that requires one
   api("/api/p/auth/me", { quiet: true }).then((d) => {
     if (!d?.accounts || !d.user) return;
-    const r = el(`<div class="sx-row sx-acct"><span class="sx-tx"><b>${esc($t("{0} 으로 로그인했어요", d.user))}</b></span>${d.sso && !d.sso_linked ? `<a class="pill ghost" href="/api/p/auth/oidc?link=1&r=%2Fsettings">${esc($t("{0} 연결", d.sso))}</a>` : ""}${d.code_sign_in ? `<a class="pill ghost" href="/activate">${esc($t("TV나 다른 기기 로그인"))}</a>` : ""}<button class="pill ghost chpw">${$t("비밀번호 바꾸기")}</button><button class="pill ghost signins">${$t("최근 로그인")}</button><button class="pill ghost logout">${$t("로그아웃")}</button></div>`);
+    const r = el(`<div class="sx-row sx-acct">${face(d.user)}<span class="sx-tx"><b>${esc($t("{0} 으로 로그인했어요", d.user))}</b></span>${d.sso && !d.sso_linked ? `<a class="pill ghost" href="/api/p/auth/oidc?link=1&r=%2Fsettings">${esc($t("{0} 연결", d.sso))}</a>` : ""}${d.code_sign_in ? `<a class="pill ghost" href="/activate">${esc($t("TV나 다른 기기 로그인"))}</a>` : ""}<button class="pill ghost chpic">${esc($t("{0}의 사진", d.user))}</button><button class="pill ghost chpw">${$t("비밀번호 바꾸기")}</button><button class="pill ghost signins">${$t("최근 로그인")}</button><button class="pill ghost logout">${$t("로그아웃")}</button></div>`);
     $("#sx-data .sx-rows", page).prepend(r);
+    $(".chpic", r).onclick = () => faceDialog();
     $(".logout", r).onclick = async () => {
       signedOut(await api("/api/p/auth/logout", { method: "POST", body: {} }).catch(() => null));
     };

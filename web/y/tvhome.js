@@ -87,13 +87,16 @@ export function initTvHome() {
       const seen = (x) => x.offsetParent && x.getBoundingClientRect().height > 4;
       // a list starts on its first video, the other pages (and an empty list, once it is clear that it is one) at the top
       const page = /^(you|settings|channels|music)$/.test(state.route) || n > 8;
-      const first = was || (page ? null : $$(".card .th, .card.chan a", p).find(seen)) || (page ? $$("a[href], button:not([disabled]), select", p).find(seen) : null);
+      const first = was || (page ? null : $$(".card .th, .card.chan a", p).find(seen)) || (page ? $$("a[href], button:not([disabled]), select", p).find((x) => seen(x) && !x.matches(".clear, .shreset, .del, .logout")) : null);
+      const again = $(".again", p);
+      if (again) { again.focus({ preventScroll: true }); return; }           // the page could not be loaded
       if (first && (was || n > 2 || !vid)) {
         first.focus({ preventScroll: true });
         const b = first.getBoundingClientRect();
         if (b.top < 0 || b.bottom > innerHeight) first.scrollIntoView({ block: "center" });
         return;
       }
+      if (n > 8 && !first) return toRail();                                  // nothing here to go to
       if (++n < 20) wait = setTimeout(look, 250);     // the list is still on its way
     };
     wait = setTimeout(look, 120);

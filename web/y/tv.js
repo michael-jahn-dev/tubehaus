@@ -5,7 +5,7 @@ import { $t } from "./i18n.js";
 import { $, $$, settings, toast, icon, local } from "./util.js";
 import { initTvHome, toRail, fromRail, searchOpen, closeSearch } from "./tvhome.js";
 import { whoOpen, whoBack } from "./people.js";
-import { initTvWatch, watchKey, inTvBar, hideBar, scrubEnd, detailsOpen, closeDetails } from "./tvwatch.js";
+import { initTvWatch, watchKey, inTvBar, hideBar, scrubEnd, endBack, detailsOpen, closeDetails } from "./tvwatch.js";
 import { player, state, prefetch, closePopup, known, videoMenu } from "./core.js";
 
 const UA = navigator.userAgent;
@@ -120,6 +120,9 @@ function back() {
   if ($("#popup")?.classList.contains("show")) { closePopup(true); return "ok"; }
   if (detailsOpen()) { closeDetails(); return "ok"; }
   if (player.root.querySelector(".ytp-menu.show") && player.mode !== "shorts") { player.closeMenu(); player.showCtl(); return "ok"; }
+  if (state.route === "watch" && endBack()) return "ok";
+  if ($(".sheet")) { $(".sheet button").click(); return "ok"; }
+  if (state.route === "shorts" && $(".short-slide :focus:not(.ytp)")) { player.root.focus({ preventScroll: true }); return "ok"; }
   if (inTvBar()) { if (!scrubEnd(false)) hideBar(); return "ok"; }
   if (player.root.querySelector(".ytp-menu.show")) { player.closeMenu(); (player.root.querySelector(".b-set") || player.root).focus(); player.showCtl(true); return "ok"; }
   if (inBar()) { player.root.focus(); player.autoHide(); return "ok"; }
@@ -195,12 +198,42 @@ function playerKey(e) {
   return false;
 }
 
+// ---- Shorts: up and down is the next Short, right goes to its buttons, left to the rail
+function shortsKey(dir, ok, repeat) {
+  const sheet = $(".sheet");                             // the comments
+  if (sheet) {
+    if (ok) { if (!repeat) sheet.querySelector("button").click(); }
+    else if (dir === "up" || dir === "down") sheet.querySelector(".sheet-body").scrollBy({ top: (dir === "up" ? -1 : 1) * innerHeight * .4, behavior: repeat ? "auto" : "smooth" });
+    return true;
+  }
+  const cur = document.activeElement, rail = $("#mguide"), rtl = document.documentElement.dir === "rtl", video = () => player.root.focus({ preventScroll: true });
+  if (rail.contains(cur)) { if (dir !== (rtl ? "left" : "right")) return false; video(); return true; }
+  const slide = player.root.closest(".short-slide"), bs = slide ? [...$$(".ss-act button", slide), ...$$(".ss-ch .subbtn", slide)].filter(visible) : [], i = bs.indexOf(cur);
+  if (i < 0) {
+    if (ok) { if (!repeat) { if (player.autoMuted) player.unmute(); else player.toggle(); } }
+    else if (dir === "right") (bs[0] || player.root).focus({ preventScroll: true });
+    else if (dir === "left") toRail();
+    else if (!repeat) $(dir === "up" ? ".sv-nav .up" : ".sv-nav .down")?.click();
+  } else if (ok) { if (!repeat) cur.click(); }
+  else if (dir === "left") video();
+  else if (dir !== "right") bs[Math.max(0, Math.min(bs.length - 1, i + (dir === "down" ? 1 : -1)))].focus({ preventScroll: true });
+  return true;
+}
+
 export function initTV() {
   const on = isTV();
   document.documentElement.classList.toggle("tv", on);
   try { if (on) localStorage.setItem("yt.isTV", "1"); else localStorage.removeItem("yt.isTV"); } catch { }
   // index.html hides the page until the TV's rail is there: shown when this start-up step is through, whatever happens in it
-  setTimeout(() => document.documentElement.classList.remove("tv-wait"), 0);
+  const shown = () => setTimeout(() => document.documentElement.classList.remove("tv-wait"), 0);
+  let css = $("#tvcss");
+  if (on && !css) {                                      // the first time on this TV: index.html did not know yet
+    css = document.createElement("link");
+    css.id = "tvcss"; css.rel = "stylesheet"; css.href = "/y/tv.css";
+    document.head.append(css);
+  }
+  if (!on) css?.remove();
+  if (on && !css.sheet) css.onload = css.onerror = shown; else shown();
   if (!on) return;
   player.root.setAttribute("tabindex", "0");
   player.root.insertAdjacentHTML("beforeend", `<div class="ytp-tvhint">${$t("↑ 설정 · ↓ 버튼 · ←/→ 10초 · 확인 재생/정지")}</div>`);
@@ -294,6 +327,8 @@ export function initTV() {
       e.preventDefault(); e.stopImmediatePropagation();
       return;
     }
+    if (state.route === "shorts" && !field && (arrows[k] || isConfirm) && !$("#modal")?.classList.contains("show") && !$("#popup")?.classList.contains("show")
+        && shortsKey(arrows[k], isConfirm, e.repeat)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     // on the (full-page) video, if focus slipped out of the player, bring it back
     if (state.route === "watch" && document.body.classList.contains("tvfull") && !detailsOpen() && player.info && !player.root.contains(document.activeElement)
         && !$("#modal")?.classList.contains("show") && !$("#popup")?.classList.contains("show")) {
@@ -372,6 +407,12 @@ export function initTV() {
       if (state.route === "watch") { player.root.focus({ preventScroll: true }); return; }
       if (state.route === "shorts") { player.root.focus({ preventScroll: true }); return; }
     }, 350);
+  });
+  // the menu of a video, which nothing on the screen shows: said once, when the first list is there
+  if (!local.get("tvHold", false)) addEventListener("focusin", function hint(e) {
+    if (!e.target.matches?.("#page .card[data-vid] .th") || whoOpen()) return;
+    removeEventListener("focusin", hint);
+    setTimeout(() => { local.set("tvHold", true); toast($t("동영상에서 확인을 길게 누르면 메뉴가 열려요"), null, null, 7000); }, 6000);
   });
   // the keys, said once on this TV
   if (local.get("tvKeys", false)) return;

@@ -205,6 +205,8 @@ export let PUBLIC = false;
 export let GUEST = false;
 // the account signed in, and everyone signed in in this browser (a shared TV, people.js), it included
 export let ME = "", PEOPLE = [];
+// their pictures (faces.js), and whether this server lets a guest watch beside them (HT_GUESTS)
+export let FACES = {}, GUESTS_OK = false;
 export let SERVER_MAX_H = Infinity;     // the operator's quality cap (HT_MAX_HEIGHT), to save bandwidth
 // the instance's own name (HT_NAME) and extra menu links (HT_LINKS)
 let NAME = "";
@@ -244,6 +246,8 @@ export const modeReady = fetch("/api/p/health", { credentials: "same-origin" })
     return fetch("/api/p/auth/me", { credentials: "same-origin" }).then((r) => r.json()).then((m) => {
       ME = typeof m.user === "string" ? m.user : "";
       PEOPLE = Array.isArray(m.people) ? m.people : [];
+      FACES = m.faces && typeof m.faces === "object" ? m.faces : {};
+      GUESTS_OK = !!h.guests;
       if (h.guests) {
         GUEST = !m.user;
         PUBLIC = PUBLIC || GUEST;

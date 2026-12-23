@@ -519,7 +519,7 @@ export default {
  "좋아요": "J'aime",
  "좋아요 표시한 동영상": "Vidéos J'aime",
  "지금 뜨는 실시간": "en direct maintenant",
- "지금 재생": "En cours de lecture",
+ "지금 재생": "Lire maintenant",
  "지난 1시간": "Dernière heure",
  "지우기": "Effacer",
  "짧은 메뉴": "Menu court",
@@ -902,5 +902,12 @@ export default {
  "자세히": "Détails",
  "속도": "Vitesse",
  "설명 · 댓글 · 채널": "Description, commentaires et chaîne",
- "설명이 없어요": "Aucune description"
+ "설명이 없어요": "Aucune description",
+ "{0}의 사진": "Image de {0}",
+ "이름 첫 글자": "Initiale",
+ "사진 {0}": "Image {0}",
+ "파일에서…": "Depuis un fichier…",
+ "사진을 열 수 없어요": "Impossible d'ouvrir l'image",
+ "동영상에서 확인을 길게 누르면 메뉴가 열려요": "Maintenez OK sur une vidéo pour ouvrir son menu",
+ "서버에 연결할 수 없어요. 네트워크를 확인하고 다시 시도하세요": "Le serveur est injoignable. Vérifiez le réseau et réessayez",
 };

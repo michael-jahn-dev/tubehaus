@@ -309,7 +309,7 @@ $("#incog").onclick = () => { incognito.set(false); toast($t("시크릿 모드�
 // ---------------------------------------------------------------- account menu
 $("#acct").onclick = (e) => {
   // watching without an account (HT_GUESTS): the menu starts with Sign in
-  const sign = GUEST ? mi("login", "account", $t("로그인")) + "<hr>" : "";
+  const sign = GUEST && !peopleMenu() ? mi("login", "account", $t("로그인")) + "<hr>" : "";
   const th = { system: $t("기기 테마 사용"), dark: $t("어두운 테마"), light: $t("밝은 테마"), spatial: $t("유리 테마"), "spatial-light": $t("밝은 유리 테마") };
   const head = `<div class="acct-h">${icon("account")}<div><b>${esc(siteName())}</b><span>${$t(GUEST ? "이 브라우저의 라이브러리" : "내 라이브러리")}</span></div></div><hr>`;
   popup(e.currentTarget, (peopleMenu() || head) + sign +

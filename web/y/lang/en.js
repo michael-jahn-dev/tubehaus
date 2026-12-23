@@ -522,7 +522,7 @@ export default {
  "좋아요": "Like",
  "좋아요 표시한 동영상": "Liked videos",
  "지금 뜨는 실시간": "live now",
- "지금 재생": "Now playing",
+ "지금 재생": "Play now",
  "지난 1시간": "Last hour",
  "지우기": "Clear",
  "짧은 메뉴": "Short menu",
@@ -902,5 +902,12 @@ export default {
  "자세히": "Details",
  "속도": "Speed",
  "설명 · 댓글 · 채널": "Description, comments and channel",
- "설명이 없어요": "No description"
+ "설명이 없어요": "No description",
+ "{0}의 사진": "Picture for {0}",
+ "이름 첫 글자": "First letter",
+ "사진 {0}": "Picture {0}",
+ "파일에서…": "From a file…",
+ "사진을 열 수 없어요": "The picture couldn't be opened",
+ "동영상에서 확인을 길게 누르면 메뉴가 열려요": "Hold OK on a video to open its menu",
+ "서버에 연결할 수 없어요. 네트워크를 확인하고 다시 시도하세요": "The server can't be reached. Check the network and try again",
 };

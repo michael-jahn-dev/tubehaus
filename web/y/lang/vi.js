@@ -519,7 +519,7 @@ export default {
  "좋아요": "Thích",
  "좋아요 표시한 동영상": "Video đã thích",
  "지금 뜨는 실시간": "đang trực tiếp",
- "지금 재생": "Đang phát",
+ "지금 재생": "Phát ngay",
  "지난 1시간": "1 giờ qua",
  "지우기": "Xóa",
  "짧은 메뉴": "Menu ngắn",
@@ -902,5 +902,12 @@ export default {
  "자세히": "Chi tiết",
  "속도": "Tốc độ",
  "설명 · 댓글 · 채널": "Mô tả, bình luận và kênh",
- "설명이 없어요": "Không có mô tả"
+ "설명이 없어요": "Không có mô tả",
+ "{0}의 사진": "Ảnh của {0}",
+ "이름 첫 글자": "Chữ cái đầu",
+ "사진 {0}": "Ảnh {0}",
+ "파일에서…": "Từ tệp…",
+ "사진을 열 수 없어요": "Không mở được ảnh",
+ "동영상에서 확인을 길게 누르면 메뉴가 열려요": "Giữ OK trên một video để mở menu của nó",
+ "서버에 연결할 수 없어요. 네트워크를 확인하고 다시 시도하세요": "Không kết nối được với máy chủ. Hãy kiểm tra mạng rồi thử lại",
 };

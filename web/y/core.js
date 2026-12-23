@@ -449,15 +449,16 @@ export const mi = (a, ic, label) => `<div class="mi" data-a="${a}">${icon(ic)}<s
 export function videoMenu(anchor, v, ctx = {}) {
   const inHist = !!ctx.hist && !anchor.closest?.(".card")?.dataset.unwatched;
   let watched = isWatched(v.id, inHist);
+  const tv = document.documentElement.classList.contains("tv");    // no files, links or other TVs to send to on a TV
   const items = [
     player.info && player.info.videoId !== v.id && player.mode !== "shorts" && !queue.otherList ? mi("next", "next", $t("다음에 재생")) : "",
     mi("queue", "playlists", $t("현재 재생목록에 추가")),
     mi("watched", watched ? "replay" : "check", watched ? $t("시청하지 않음으로 표시") : $t("시청함으로 표시")),
     mi("wl", "later", inList("wl", v.id) ? $t("나중에 볼 동영상에서 삭제") : $t("나중에 볼 동영상에 저장")),
     mi("save", "save", $t("재생목록에 저장")),
-    v.live || PUBLIC ? "" : mi("dl", "download", $t("오프라인 저장 (다운로드)")),
-    mi("share", "share", $t("공유")),
-    PUBLIC ? "" : mi("cast", "tv", $t("TV로 보내기")),
+    v.live || PUBLIC || tv ? "" : mi("dl", "download", $t("오프라인 저장 (다운로드)")),
+    tv ? "" : mi("share", "share", $t("공유")),
+    PUBLIC || tv ? "" : mi("cast", "tv", $t("TV로 보내기")),
     "<hr>",
     ctx.hist ? mi("unhist", "trash", $t("시청 기록에서 삭제")) : "",
     ctx.pl ? mi("unpl", "trash", $t("재생목록에서 삭제")) : "",
@@ -809,7 +810,9 @@ export async function render() {
     try { await fn(page, m, () => seq === renderSeq, restoring); }   // restoring: back (or forward) to it
     catch (e) {
       console.error(e);
-      if (seq === renderSeq) page.innerHTML = `<div class="empty">${icon("info")}<p>${esc(e.message || $t("문제가 생겼어요"))}</p><button class="pill" onclick="location.reload()">${$t("다시 시도")}</button></div>`;
+      if (seq === renderSeq) page.innerHTML = `<div class="empty">${icon("info")}<p>${esc(e instanceof TypeError ? $t("서버에 연결할 수 없어요. 네트워크를 확인하고 다시 시도하세요") : e.message || $t("문제가 생겼어요"))}</p><button class="pill again">${$t("다시 시도")}</button></div>`;
+      // only this page again: without the server a reload would leave nothing at all
+      if (seq === renderSeq) $(".again", page).onclick = () => render();
     }
     if (restoring && seq === renderSeq) restoreScroll();
     if (seq === renderSeq) dispatchEvent(new CustomEvent("routed"));

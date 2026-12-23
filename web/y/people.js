@@ -3,7 +3,8 @@
 // this page only knows the names. When it asks (the way the apps do, #671): on a TV as it opens, and after it was
 // away for more than two hours; never while it stays open, never with one person, never by itself on a computer.
 import { $t } from "./i18n.js";
-import { $, $$, esc, icon, toast, modeReady, leaving, ME, PEOPLE } from "./util.js";
+import { $, $$, esc, icon, toast, modeReady, leaving, ME, PEOPLE, GUEST, GUESTS_OK } from "./util.js";
+import { face, GUEST_ID } from "./faces.js";
 
 const AWAY = 2 * 3600e3;
 const ASKED = "yt.whoAsked", MUST = "yt.whoMust";        // sessionStorage: already asked in this run / signed out, so ask
@@ -23,8 +24,10 @@ const kept = {
 const onTV = () => document.documentElement.classList.contains("tv");
 let stopAll = () => { }, pauseAll = () => { };           // stops what plays and saves where it was / only pauses it (main.js)
 
-/** the two letters that stand for a person */
-export const face = (name, cls = "") => `<span class="face ${cls}" aria-hidden="true">${esc(name.slice(0, 1).toUpperCase() + name.slice(1, 2))}</span>`;
+/** who is using this browser: an account, the guest beside the accounts here, or "" (no accounts, or only guests) */
+const me = () => ME || (GUEST && PEOPLE.length ? GUEST_ID : "");
+const everyone = () => [...(PEOPLE.length ? PEOPLE : [ME]), ...(GUESTS_OK ? [GUEST_ID] : [])];
+const nameOf = (p) => (p === GUEST_ID ? $t("손님") : p);
 const plus = `<span class="face plus" aria-hidden="true">${icon("add")}</span>`;
 
 // ---------------------------------------------------------------- switching
@@ -51,17 +54,17 @@ function leave(to) {
 }
 let busy = false;
 export async function switchTo(user) {
-  if (user === ME) return closeWho();
+  if (user === me()) return closeWho();
   if (busy) return;
   busy = true;
   stopAll();
   let st = 0;
   try {
     st = (await fetch("/api/p/auth/switch", { method: "POST", credentials: "same-origin",
-      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user }) })).status;
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify(user === GUEST_ID ? { guest: true } : { user }) })).status;
   } catch { }
   busy = false;
-  if (st === 404) return addAccount();                   // signed out meanwhile: sign in again
+  if (st === 404 && user !== GUEST_ID) return addAccount();                   // signed out meanwhile: sign in again
   if (st !== 200) return toast($t("연결이 끊겼어요. 다시 연결하는 중…"));
   leaving.on = true;
   handOver(user);
@@ -109,15 +112,15 @@ export function openWho({ cancel = true } = {}) {
   who.setAttribute("role", "dialog");
   who.setAttribute("aria-modal", "true");
   who.setAttribute("aria-labelledby", "whoT");
-  who.innerHTML = `<h1 id="whoT">${$t("누가 볼까요?")}</h1><div class="who-row">${PEOPLE.map((p) =>
-    `<button data-u="${esc(p)}">${face(p)}<span class="nm" dir="auto">${esc(p)}</span></button>`).join("")}<button data-add>${plus}<span class="nm">${$t("계정 추가")}</span></button></div>`;
+  who.innerHTML = `<h1 id="whoT">${$t("누가 볼까요?")}</h1><div class="who-row">${everyone().map((p) =>
+    `<button data-u="${esc(p)}">${face(p)}<span class="nm" dir="auto">${esc(nameOf(p))}</span></button>`).join("")}<button data-add>${plus}<span class="nm">${$t("계정 추가")}</span></button></div>`;
   $$("[data-u]", who).forEach((b) => (b.onclick = () => switchTo(b.dataset.u)));
   $("[data-add]", who).onclick = addAccount;
   who.addEventListener("mousedown", (e) => { if (!e.target.closest("button")) e.preventDefault(); });   // the focus stays on a person
   document.body.append(who);
   document.body.classList.add("who-open");
   document.documentElement.classList.remove("who-wait");
-  ($$("[data-u]", who).find((b) => b.dataset.u === ME) || $("button", who)).focus();
+  ($$("[data-u]", who).find((b) => b.dataset.u === me()) || $("button", who)).focus();
 }
 // while it is open the keys are its own. On a TV, tv.js has already seen to Back
 addEventListener("keydown", (e) => {
@@ -142,21 +145,21 @@ addEventListener("keydown", (e) => {
 
 // ---------------------------------------------------------------- start
 /** the account menu's upper part: who is signed in here, and one more ("" without accounts) */
-export const peopleMenu = () => !ME ? "" : (PEOPLE.length ? PEOPLE : [ME]).map((p) =>
-  `<div class="mi" data-a="${p === ME ? "you" : "who:" + esc(p)}"${p === ME ? ' aria-current="true"' : ""}>${face(p, p === ME ? "on" : "")}<span dir="auto">${esc(p)}</span>${p === ME ? icon("check", "chk") : ""}</div>`).join("") +
+export const peopleMenu = () => !me() ? "" : everyone().map((p) =>
+  `<div class="mi" data-a="${p === me() ? "you" : "who:" + esc(p)}"${p === me() ? ' aria-current="true"' : ""}>${face(p, p === me() ? "on" : "")}<span dir="auto">${esc(nameOf(p))}</span>${p === me() ? icon("check", "chk") : ""}</div>`).join("") +
   `<div class="mi" data-a="who-add">${plus}<span>${$t("계정 추가")}</span></div><hr>`;
 
 export function initPeople({ stop, pause }) {
   stopAll = stop;
   pauseAll = pause;
   modeReady.then(() => {
-    const many = PEOPLE.length > 1;
-    if (!ME) { if (onTV()) import("./tvhome.js").then((m) => m.railMenu()); return closeWho(); }
-    if (handOver(ME)) { leaving.on = true; return location.reload(); }   // someone else signed in: their searches, queue and so on
-    addEventListener("storage", (e) => { if (e.key === WHO && e.newValue && e.newValue !== ME) { leaving.on = true; location.reload(); } });
+    const now = me(), many = PEOPLE.length > 1 || now === GUEST_ID;    // after a guest it is asked, with one account too
+    if (!now) { if (onTV()) import("./tvhome.js").then((m) => m.railMenu()); return closeWho(); }
+    if (handOver(now)) { leaving.on = true; return location.reload(); }   // someone else signed in: their searches, queue and so on
+    addEventListener("storage", (e) => { if (e.key === WHO && e.newValue && e.newValue !== now) { leaving.on = true; location.reload(); } });
     const a = $("#acct span");
-    a.outerHTML = face(ME);
-    $("#acct").setAttribute("aria-label", $t("계정") + ": " + ME);
+    if (a) a.outerHTML = face(now); else $("#acct").innerHTML = face(now);
+    $("#acct").setAttribute("aria-label", $t("계정") + ": " + nameOf(now));
     kept.set(ASK, many && onTV() ? "1" : null);
     const must = session.get(MUST);
     session.set(MUST, null);
@@ -165,7 +168,7 @@ export function initPeople({ stop, pause }) {
     if (must || (many && onTV() && !asked && location.pathname !== "/watch")) openWho({ cancel: must === "2" });
     else closeWho();
     if (!onTV()) return;
-    import("./tvhome.js").then((m) => m.railPerson(face(ME), ME));
+    import("./tvhome.js").then((m) => m.railPerson(face(now), nameOf(now)));
     if (!many) return;
     // away for long: hidden (another app, the home screen), or the whole TV asleep (no beat came through)
     let beat = Date.now(), hidden = 0;

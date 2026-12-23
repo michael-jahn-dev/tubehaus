@@ -519,7 +519,7 @@ export default {
  "좋아요": "Suka",
  "좋아요 표시한 동영상": "Video yang disukai",
  "지금 뜨는 실시간": "langsung sekarang",
- "지금 재생": "Sedang diputar",
+ "지금 재생": "Putar sekarang",
  "지난 1시간": "Satu jam terakhir",
  "지우기": "Hapus",
  "짧은 메뉴": "Menu singkat",
@@ -902,5 +902,12 @@ export default {
  "자세히": "Detail",
  "속도": "Kecepatan",
  "설명 · 댓글 · 채널": "Deskripsi, komentar, dan channel",
- "설명이 없어요": "Tidak ada deskripsi"
+ "설명이 없어요": "Tidak ada deskripsi",
+ "{0}의 사진": "Gambar untuk {0}",
+ "이름 첫 글자": "Huruf pertama",
+ "사진 {0}": "Gambar {0}",
+ "파일에서…": "Dari file…",
+ "사진을 열 수 없어요": "Gambar tidak dapat dibuka",
+ "동영상에서 확인을 길게 누르면 메뉴가 열려요": "Tahan OK pada video untuk membuka menunya",
+ "서버에 연결할 수 없어요. 네트워크를 확인하고 다시 시도하세요": "Server tidak dapat dihubungi. Periksa jaringan lalu coba lagi",
 };

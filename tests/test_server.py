@@ -7547,7 +7547,12 @@ class CodeSignIn(unittest.TestCase):
 
 class SwitchAccounts(unittest.TestCase):
     """Several people signed in in one browser (a shared TV): adding one, switching, signing out, staying signed in."""
-    setUp, http = CodeSignIn.setUp, CodeSignIn.http
+    http = CodeSignIn.http
+
+    def setUp(self):
+        CodeSignIn.setUp(self)
+        self.addCleanup(setattr, ts, "STATE", ts.STATE)
+        ts.STATE = os.path.dirname(ts.USERS)
 
     def sign_in(self, jar, user, add=False):
         ts.auth_tries.clear()
@@ -7666,6 +7671,77 @@ class SwitchAccounts(unittest.TestCase):
             if not line.startswith(ts.ADD_COOKIE):
                 self.assertIn("HttpOnly", line)
                 self.assertIn("SameSite=Lax", line)
+
+    # ---- pictures
+    PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 40
+
+    def face(self, jar, body):
+        return self.http("POST", "/api/p/auth/face", body, jar=jar)[:2]
+
+    def faces(self, jar):
+        return self.http("GET", "/api/p/auth/me", jar=jar)[1]["faces"]
+
+    def test_a_built_in_picture(self):
+        jar = self.two()
+        self.assertEqual(self.faces(jar), {})
+        self.assertEqual(self.face(jar, {"face": "b:3"}), (200, {"ok": True, "face": "b:3"}))
+        self.switch(jar, "alice")
+        self.assertEqual(self.faces(jar), {"bob": "b:3"})
+        self.switch(jar, "bob")
+        self.assertEqual(self.face(jar, {"face": ""})[0], 200)
+        self.assertEqual(self.faces(jar), {})
+
+    def test_a_photo_is_only_for_who_signed_in_here(self):
+        import base64
+        jar = self.two()
+        st, d = self.face(jar, {"image": base64.b64encode(self.PNG).decode()})
+        self.assertEqual(st, 200)
+        self.assertEqual(self.faces(jar), {"bob": d["face"]})
+        self.assertTrue(os.path.isfile(ts.face_file("bob")))
+        get = lambda j, q="?u=bob&v=1": self.http("GET", "/api/p/auth/face" + q, jar=j)[0]
+        self.switch(jar, "alice")
+        import http.client
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        conn.request("GET", "/api/p/auth/face?u=bob&v=1", headers={"Cookie": "; ".join("%s=%s" % kv for kv in jar.items())})
+        r = conn.getresponse()
+        self.assertEqual((r.status, r.getheader("Content-Type"), r.getheader("X-Content-Type-Options"), r.read()),
+                         (200, "image/png", "nosniff", self.PNG))
+        conn.close()
+        other = {}
+        self.sign_in(other, "carol")
+        for j, q in ((other, "?u=bob"), ({}, "?u=bob"), (jar, "?u=../bob"), (jar, "?u=alice"), (jar, "")):
+            self.assertEqual(get(j, q), 404, q)
+        self.switch(jar, "bob")
+        self.face(jar, {"face": "b:0"})
+        self.assertFalse(os.path.exists(ts.face_file("bob")))
+
+    def test_only_pictures(self):
+        import base64
+        jar = self.two()
+        big = self.PNG + b"x" * ts.FACE_MAX
+        for bad in ({"face": "b:77"}, {"face": "f:1"}, {"face": "<b>"}, {"image": "no base64 !"},
+                    {"image": base64.b64encode(b"<svg onload=alert(1)>").decode()}, {"image": base64.b64encode(big).decode()}):
+            self.assertEqual(self.face(jar, bad)[0], 400, str(bad)[:40])
+        self.assertEqual(self.face({}, {"face": "b:1"})[0], 401)
+        self.assertEqual(self.faces(jar), {})
+
+    # ---- a guest beside them (HT_GUESTS)
+    def test_a_guest_only_where_guests_are_let_in(self):
+        jar = self.two()
+        self.assertEqual(self.http("POST", "/api/p/auth/switch", {"guest": True}, jar=jar)[0], 404)
+        self.assertEqual(self.me(jar)[0], "bob")
+
+    def test_a_guest_and_back(self):
+        self.addCleanup(setattr, ts, "GUESTS", ts.GUESTS)
+        ts.GUESTS = True
+        jar = {}
+        self.sign_in(jar, "alice")                           # one account is enough: it has to come back
+        self.assertEqual(self.http("POST", "/api/p/auth/switch", {"guest": True}, jar=jar)[:2], (200, {"ok": True, "guest": True}))
+        self.assertEqual(self.me(jar)[:2], (None, ["alice"]))
+        self.assertNotIn(ts.COOKIE, jar)
+        self.assertEqual(self.switch(jar, "alice")[0], 200)
+        self.assertEqual(self.me(jar)[:2], ("alice", ["alice"]))
+        self.assertEqual(set(jar), {ts.COOKIE})
 
     def test_not_more_than_fit(self):
         jar = {}
