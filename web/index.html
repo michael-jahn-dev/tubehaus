@@ -32,6 +32,9 @@
     if (s.calm) document.documentElement.classList.add("calm");
     if (s.hideMusic) document.documentElement.classList.add("no-music");
     if (s.hideShorts) document.documentElement.classList.add("no-shorts");
+    // a TV from the first picture on: the ordinary page never shows before y/tv.js has made it the TV's (6 s at most)
+    if (s.tv !== "off" && (s.tv === "on" || localStorage.getItem("yt.isTV") || /Web0S|webOS|Tizen/i.test(navigator.userAgent))) {
+      document.documentElement.classList.add("tv", "tv-wait"); setTimeout(function () { document.documentElement.classList.remove("tv-wait"); }, 6000); }
     // a TV several people share: nothing of the last one shows before "Who's watching?" does (y/people.js; 10 s at most)
     if (sessionStorage.getItem("yt.whoMust") || (localStorage.getItem("yt.whoAsk") && !sessionStorage.getItem("yt.whoAsked") && location.pathname !== "/watch")) {
       document.documentElement.classList.add("who-wait"); setTimeout(function () { document.documentElement.classList.remove("who-wait"); }, 10000); }

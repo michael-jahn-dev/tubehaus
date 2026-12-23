@@ -2295,7 +2295,7 @@ html.tv #page .card.grid .meta { margin-top: calc(16 * var(--u)); padding: 0; }
 html.tv #page .card.grid .tx { padding: 0; }
 html.tv #page .card.grid .t { font-size: calc(28 * var(--u)); line-height: calc(36 * var(--u)); max-height: calc(72 * var(--u)); font-weight: 600; }
 html.tv #page .card :is(.by, .s) { font-size: calc(22 * var(--u)); line-height: calc(31 * var(--u)); }
-html.tv #page .card .dur { font-size: calc(21 * var(--u)); padding: calc(3 * var(--u)) calc(10 * var(--u)); right: calc(12 * var(--u)); bottom: calc(12 * var(--u)); border-radius: calc(8 * var(--u)); }
+html.tv #page .card .dur { font-size: calc(21 * var(--u)); line-height: calc(26 * var(--u)); padding: calc(4 * var(--u)) calc(11 * var(--u)); right: calc(12 * var(--u)); bottom: calc(12 * var(--u)); border-radius: calc(8 * var(--u)); }
 html.tv #page .card .th:focus { outline: calc(5 * var(--u)) solid #2dd4bf; outline-offset: calc(5 * var(--u)); border-radius: calc(18 * var(--u)); transform: scale(1.03); box-shadow: none; transition: none; }
 html.tv #page .card .th:hover:not(:focus) { outline: calc(4 * var(--u)) solid rgba(255,255,255,.5); outline-offset: calc(4 * var(--u)); border-radius: calc(18 * var(--u)); }
 html.tv #page .chips { margin: 0 0 calc(26 * var(--u)); padding: calc(8 * var(--u)) calc(6 * var(--u)); gap: calc(14 * var(--u)); top: 0; background: var(--bg); position: static; }
@@ -2320,7 +2320,7 @@ html.tv #ambient { display: none !important; }
 html.tv :is(.sk .skt, .sk .skl) { animation: none; }
 html.tv #page .card.grid .meta { display: block; }
 html.tv #toast { left: calc(var(--mg) + 16px); }
-html.tv #page .hrow { grid-auto-columns: calc(400 * var(--u)); gap: calc(30 * var(--u)); padding: calc(16 * var(--u)); margin: calc(-16 * var(--u)); scrollbar-width: none; }
+html.tv #page .hrow { grid-auto-columns: calc(400 * var(--u)); gap: calc(30 * var(--u)); padding: calc(28 * var(--u)); margin: calc(-28 * var(--u)); scroll-padding: calc(28 * var(--u)); scrollbar-width: none; }
 /* settings, "you" and the other pages with text: to be read from the sofa */
 html.tv .youpage { max-width: calc(1440 * var(--u)); }
 html.tv .you-top h1 { font-size: calc(46 * var(--u)); line-height: calc(56 * var(--u)); }
@@ -2337,3 +2337,18 @@ html.tv #page .grow small { font-size: calc(20 * var(--u)); }
 html.tv .chrow a { font-size: calc(25 * var(--u)); }
 html.tv #page .empty { font-size: calc(26 * var(--u)); }
 html.tv #page :is(a, button, select, input):focus:not(.th) { outline: calc(4 * var(--u)) solid #2dd4bf; outline-offset: calc(3 * var(--u)); }
+html.tv #page .card .dur .ic { width: calc(24 * var(--u)); height: calc(24 * var(--u)); }
+#tvd .card .dur { font-size: calc(18 * var(--u)); line-height: calc(22 * var(--u)); padding: calc(3 * var(--u)) calc(8 * var(--u)); right: calc(8 * var(--u)); bottom: calc(8 * var(--u)); }
+/* the subscriptions' channels, and the page's heading */
+html.tv .feedhead h2 { font-size: calc(36 * var(--u)); line-height: calc(46 * var(--u)); font-weight: 700; }
+html.tv .sub-strip { gap: calc(10 * var(--u)); padding: calc(12 * var(--u)); margin: 0 calc(-12 * var(--u)) calc(20 * var(--u)); scroll-padding: calc(12 * var(--u)); scrollbar-width: none; }
+html.tv .sub-strip a { flex: none; width: calc(156 * var(--u)); padding: calc(12 * var(--u)) calc(8 * var(--u)); display: flex; flex-direction: column; align-items: center; border-radius: calc(20 * var(--u)); }
+html.tv .sub-strip .av { width: calc(104 * var(--u)); height: calc(104 * var(--u)); }
+html.tv .sub-strip span { width: 100%; max-width: none; margin-top: calc(10 * var(--u)); font-size: calc(21 * var(--u)); line-height: calc(28 * var(--u)); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.tv #page .sub-strip a:focus { outline: none; background: #fff; color: #0f0f0f; border-radius: calc(20 * var(--u)); }
+html.tv #page .sub-strip a:hover:not(:focus) { background: var(--chip); }
+/* settings: the row the focus is in reaches a little past its text */
+html.tv .sx-rows > .sx-row { margin: 0 calc(-14 * var(--u)); padding-left: calc(14 * var(--u)); padding-right: calc(14 * var(--u)); }
+html.tv-wait body { visibility: hidden; }
+html.tv #mguide .wait { visibility: hidden; }
+html.tv .sx-seg input:focus + span, html.tv .sx-seg input:focus-visible + span { outline: calc(4 * var(--u)) solid #2dd4bf; outline-offset: calc(2 * var(--u)); }

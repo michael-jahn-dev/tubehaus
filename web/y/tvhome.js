@@ -54,6 +54,10 @@ export function initTvHome() {
   set.dataset.nav = "";
   set.dataset.r = "settings";
   r.append(set);
+  // its place is kept until the account is known, so that nothing above it moves
+  const me = make("button", "me wait", "account", "");
+  me.disabled = true;
+  r.append(me);
   r.addEventListener("focusin", () => open(true));
   r.addEventListener("focusout", (e) => { if (!r.contains(e.relatedTarget)) open(false); });
   // chosen: the focus goes on into the page that opens
@@ -105,6 +109,7 @@ export function railPerson(faceHtml, name) {
   me.lastChild.textContent = name;
   me.setAttribute("aria-label", $t("누가 볼까요?") + " " + name);
   me.onclick = () => openWho();
+  $(".wait", rail())?.remove();
   rail().append(me);
 }
 /** no account signed in (a guest, or a server without accounts): the header's account menu from here */
@@ -114,5 +119,6 @@ export function railMenu() {
   b.className = "ri";
   b.innerHTML = `${icon("account")}<span>${$t("계정")}</span>`;
   b.onclick = (e) => { e.stopPropagation(); $("#acct").onclick({ currentTarget: b, stopPropagation() { } }); };
+  $(".wait", rail())?.remove();
   rail().append(b);
 }

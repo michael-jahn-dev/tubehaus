@@ -78,8 +78,8 @@ function move(dir, from, repeat = false) {
   if (inside && dir === side[0]) return true;
   if (inside && dir === side[1] && fromRail()) return true;
   const a = rectOf(cur), ac = mid(a);
-  // in a grid, left and right mean the same row
-  const row = (dir === "left" || dir === "right") && cur.closest(".card, .chips");
+  // left and right mean the same row, on every page (what is beside nothing leads into the rail, below)
+  const row = (dir === "left" || dir === "right") && !inside && scope() === document;
   const found = [];
   for (const el of list) {
     if (el === cur || rail.contains(el) !== (inside && dir !== side[1])) continue;
@@ -104,10 +104,10 @@ function move(dir, from, repeat = false) {
 }
 function focusEl(el, repeat = false) {
   el.focus({ preventScroll: true });
-  const r = rectOf(el);
+  const r = rectOf(el), strip = el.closest(".hrow, .chips, .sub-strip, .shorts-row, .m-hrow, .h2-cont-row"), s = strip && strip.getBoundingClientRect();
   // scroll it to about the middle (so the header does not cover it)
   // (held down it jumps: an animation started anew at every step only stutters)
-  if (r.top < 80 || r.bottom > innerHeight - 40 || r.left < 0 || r.right > innerWidth) boxOf(el).scrollIntoView({ block: "center", inline: "nearest", behavior: repeat ? "auto" : "smooth" });
+  if (r.top < 80 || r.bottom > innerHeight - 40 || (s && (r.left < s.left + 8 || r.right > s.right - 8))) boxOf(el).scrollIntoView({ block: "center", inline: "nearest", behavior: repeat ? "auto" : "smooth" });
   const id = el.closest("[data-vid]")?.dataset.vid;
   if (id) prefetch(id);
 }
@@ -198,6 +198,9 @@ function playerKey(e) {
 export function initTV() {
   const on = isTV();
   document.documentElement.classList.toggle("tv", on);
+  try { if (on) localStorage.setItem("yt.isTV", "1"); else localStorage.removeItem("yt.isTV"); } catch { }
+  // index.html hides the page until the TV's rail is there: shown when this start-up step is through, whatever happens in it
+  setTimeout(() => document.documentElement.classList.remove("tv-wait"), 0);
   if (!on) return;
   player.root.setAttribute("tabindex", "0");
   player.root.insertAdjacentHTML("beforeend", `<div class="ytp-tvhint">${$t("↑ 설정 · ↓ 버튼 · ←/→ 10초 · 확인 재생/정지")}</div>`);
@@ -211,6 +214,17 @@ export function initTV() {
   if (!settings.theater) settings.theater = true;
   // back to the lists stops the video (no small corner player on a TV)
   if (settings.miniplayer) settings.miniplayer = false;
+
+  // the wheel of an LG remote: webOS scrolls the boxes in a page with it, but not the page itself
+  addEventListener("wheel", (e) => {
+    if (e.ctrlKey || !e.deltaY || whoOpen() || document.body.classList.contains("tvfull") || state.route === "shorts") return;
+    for (let x = e.target; x && x !== document.body && x.nodeType === 1; x = x.parentElement) {
+      if (x.scrollHeight > x.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(x).overflowY)) return;
+    }
+    e.preventDefault();
+    const d = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * innerHeight : e.deltaY;
+    scrollBy({ top: Math.sign(d) * Math.max(Math.abs(d), innerHeight * 0.22), behavior: "auto" });
+  }, { passive: false });
 
   let holdTimer = 0, holdEl = null, holdOpened = false;
   const clearHold = () => { clearTimeout(holdTimer); holdTimer = 0; holdEl = null; holdOpened = false; };
@@ -250,7 +264,9 @@ export function initTV() {
     if (media && player.info) { e.preventDefault(); e.stopImmediatePropagation(); media(); return; }
 
     const arrows = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
-    if (field && (typing || field.matches("select, input[type=range]"))) {
+    // a drop-down opens with OK; at the start of a text, left goes on to what is beside the box
+    const out = field && ((field.matches("select") && (k === "ArrowLeft" || k === "ArrowRight")) || (typing && k === "ArrowLeft" && !searchOpen() && !field.selectionStart && !field.selectionEnd));
+    if (field && !out && (typing || field.matches("select, input[type=range]"))) {
       // text box, drop-down, slider: left/right stay with the field (caret, value); up/down walk on from this very field
       if (searchOpen()) return;          // the box walks through its suggestions itself (main.js)
       if (k === "ArrowDown" || k === "ArrowUp") { e.preventDefault(); e.stopImmediatePropagation(); move(arrows[k], field); }
