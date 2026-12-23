@@ -897,5 +897,10 @@ export default {
  "{0}곡": "{0} şarkı",
 
  "누가 볼까요?": "Kim izliyor?",
- "계정 추가": "Hesap ekle"
+ "계정 추가": "Hesap ekle",
+ "정보": "Bilgi",
+ "자세히": "Ayrıntılar",
+ "속도": "Hız",
+ "설명 · 댓글 · 채널": "Açıklama, yorumlar ve kanal",
+ "설명이 없어요": "Açıklama yok"
 };

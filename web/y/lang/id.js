@@ -897,5 +897,10 @@ export default {
  "{0}곡": "{0} lagu",
 
  "누가 볼까요?": "Siapa yang menonton?",
- "계정 추가": "Tambah akun"
+ "계정 추가": "Tambah akun",
+ "정보": "Info",
+ "자세히": "Detail",
+ "속도": "Kecepatan",
+ "설명 · 댓글 · 채널": "Deskripsi, komentar, dan channel",
+ "설명이 없어요": "Tidak ada deskripsi"
 };

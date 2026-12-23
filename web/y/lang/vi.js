@@ -897,5 +897,10 @@ export default {
  "{0}곡": "{0} bài hát",
 
  "누가 볼까요?": "Ai đang xem?",
- "계정 추가": "Thêm tài khoản"
+ "계정 추가": "Thêm tài khoản",
+ "정보": "Thông tin",
+ "자세히": "Chi tiết",
+ "속도": "Tốc độ",
+ "설명 · 댓글 · 채널": "Mô tả, bình luận và kênh",
+ "설명이 없어요": "Không có mô tả"
 };

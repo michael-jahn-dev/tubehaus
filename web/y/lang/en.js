@@ -897,5 +897,10 @@ export default {
  "{0}곡": "{0} songs",
 
  "누가 볼까요?": "Who's watching?",
- "계정 추가": "Add account"
+ "계정 추가": "Add account",
+ "정보": "Info",
+ "자세히": "Details",
+ "속도": "Speed",
+ "설명 · 댓글 · 채널": "Description, comments and channel",
+ "설명이 없어요": "No description"
 };

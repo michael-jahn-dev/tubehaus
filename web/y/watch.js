@@ -7,7 +7,7 @@ import { $t, LANG, LOCALE, REGION } from "./i18n.js";
 import { recOn, recTick, recDoneOnHide } from "./homerec.js";
 import { videoAspect } from "./video-aspect.js";
 
-const W = {
+export const W = {
   id: null, info: null, v: null,        // now playing
   vote: "",                             // its like / dislike: "likes" | "dislikes" | ""
   pl: null, plIndex: 0, plWait: false,  // playlist context (plWait, plLink, plSeq, plEnded: placeInList)
@@ -179,7 +179,7 @@ function showVote() {
   player.setVote(W.vote);
 }
 let voteN = 0;
-function vote(v, list) {
+export function vote(v, list) {
   const on = W.vote !== list, other = list === "likes" ? "dislikes" : "likes", n = ++voteN;
   if (on && W.vote === other) setList(other, v, false, true);
   W.vote = on ? list : "";
@@ -436,7 +436,7 @@ export async function watch(page, m, alive) {
     if (!W.v.authorThumb) W.v.authorThumb = pickThumb(f.authorThumbnails, 88);
     player.next = nextItem()?.v || null;
     player.setIcons();
-    if (document.documentElement.classList.contains("tv")) return;
+    if (document.documentElement.classList.contains("tv")) { dispatchEvent(new Event("watchinfo")); return; }
     renderInfo(page, f);
     renderRelated(page);
     const nx = nextItem();
@@ -447,7 +447,7 @@ export async function watch(page, m, alive) {
   if (!alive()) return;
   W.vote = libVote(id);
   player.setVote(W.vote);
-  // TVs show only the full-page player, so skip description, related videos and comments (less work for a weak TV)
+  // a TV has the full-page player and shows the rest when it is asked for (tvwatch.js): less work for a weak TV
   if (document.documentElement.classList.contains("tv")) {
     const nx = nextItem();
     if (nx) setTimeout(() => prefetch(nx.v.id), 5000);
@@ -473,7 +473,7 @@ export async function watch(page, m, alive) {
 
 // Invidious sometimes loses a video's channel picture and subscriber count (YouTube's newer page layout
 // for some channels); the channel itself still has both
-async function fillOwner(box, info) {
+export async function fillOwner(box, info) {
   if (!/^UC[\w-]{22}$/.test(info.authorId || "")) return;
   let c;
   try { c = await api(`/api/v1/channels/${info.authorId}?fields=subCount,authorThumbnails`, { ttl: 3600000, quiet: true }); } catch { return; }
@@ -613,7 +613,7 @@ function renderRelated(page) {
 }
 
 // the related videos with the mixes, albums and playlists where YouTube puts them (index: after that many videos)
-function relatedCards(videos, lists, seen = new Set()) {
+export function relatedCards(videos, lists, seen = new Set()) {
   let out = "", i = 0;
   const one = (key, html) => { if (seen.has(key)) return; seen.add(key); out += html; };
   videos.forEach((v, n) => {
@@ -855,7 +855,7 @@ function renderChat(page, info) {
 }
 
 // ---------------------------------------------------------------- comments
-async function renderComments(page, info, sortBy = "top", target) {
+export async function renderComments(page, info, sortBy = "top", target) {
   const box = target || $(".w-comments", page);
   if (info.liveNow) { box.innerHTML = info.chatToken ? "" : `<div class="cm-h"><b>${$t("실시간 채팅은 지원하지 않아요")}</b></div>`; return; }
   if (settings.hideComments && !target) { box.innerHTML = ""; return; }

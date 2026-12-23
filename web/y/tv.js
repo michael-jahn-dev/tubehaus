@@ -4,6 +4,7 @@
 import { $t } from "./i18n.js";
 import { $, $$, settings, toast, icon } from "./util.js";
 import { whoOpen, whoBack } from "./people.js";
+import { initTvWatch, watchKey, inTvBar, hideBar, scrubEnd, detailsOpen, closeDetails } from "./tvwatch.js";
 import { player, state, prefetch, closePopup, known, videoMenu } from "./core.js";
 
 const UA = navigator.userAgent;
@@ -108,6 +109,9 @@ function back() {
   if (whoOpen()) return whoBack();
   if ($("#modal")?.classList.contains("show")) { const m = $("#modal"); if (m.dismiss) m.dismiss(); else { m.className = ""; m.innerHTML = ""; } return "ok"; }
   if ($("#popup")?.classList.contains("show")) { closePopup(true); return "ok"; }
+  if (detailsOpen()) { closeDetails(); return "ok"; }
+  if (player.root.querySelector(".ytp-menu.show") && player.mode !== "shorts") { player.closeMenu(); player.showCtl(); return "ok"; }
+  if (inTvBar()) { if (!scrubEnd(false)) hideBar(); return "ok"; }
   if (player.root.querySelector(".ytp-menu.show")) { player.closeMenu(); (player.root.querySelector(".b-set") || player.root).focus(); player.showCtl(true); return "ok"; }
   if (inBar()) { player.root.focus(); player.autoHide(); return "ok"; }
   if (document.body.classList.contains("guide-open")) { document.body.classList.remove("guide-open"); return "ok"; }
@@ -169,7 +173,7 @@ function tvifyMenu() {
   const m = player.root.querySelector(".ytp-menu");
   if (!m || !m.classList.contains("show")) return;
   $$("[data-a]", m).forEach((x) => { x.tabIndex = 0; x.dataset.tvfocus = ""; });
-  const f = m.querySelector(".sel[data-a], [data-a]");
+  const f = m.querySelector(".sel[data-a]") || m.querySelector("[data-a]");
   if (f && !m.contains(document.activeElement)) f.focus();
 }
 function playerKey(e) {
@@ -188,6 +192,7 @@ export function initTV() {
   if (!on) return;
   player.root.setAttribute("tabindex", "0");
   player.root.insertAdjacentHTML("beforeend", `<div class="ytp-tvhint">${$t("↑ 설정 · ↓ 버튼 · ←/→ 10초 · 확인 재생/정지")}</div>`);
+  initTvWatch();
   // make the items of the player's settings menu reachable by remote whenever it opens or changes
   new MutationObserver(tvifyMenu).observe(player.root.querySelector(".ytp-menu"), { childList: true, attributes: true, attributeFilter: ["class"] });
   // TVs default to the dark theme (once; after that the setting wins)
@@ -256,8 +261,14 @@ export function initTV() {
       }
       if (player.info) { e.preventDefault(); e.stopImmediatePropagation(); player.showCtl(true); player.openMenu("main"); return; }
     }
+    // the watch page has its own keys: the player's bar and the details beside the video (tvwatch.js)
+    if (state.route === "watch" && document.body.classList.contains("tvfull") && !$("#modal")?.classList.contains("show")
+        && !$("#popup")?.classList.contains("show") && !player.root.querySelector(".ytp-menu.show") && watchKey(e)) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      return;
+    }
     // on the (full-page) video, if focus slipped out of the player, bring it back
-    if (state.route === "watch" && document.body.classList.contains("tvfull") && player.info && !player.root.contains(document.activeElement)
+    if (state.route === "watch" && document.body.classList.contains("tvfull") && !detailsOpen() && player.info && !player.root.contains(document.activeElement)
         && !$("#modal")?.classList.contains("show") && !$("#popup")?.classList.contains("show")) {
       player.root.focus({ preventScroll: true });
     }
@@ -323,9 +334,9 @@ export function initTV() {
   }, true);
   // once playback starts, hide the buttons and title soon so only the video shows (any key brings them back)
   player.video.addEventListener("playing", () => {
-    if (!document.body.classList.contains("tvfull") || inBar()) return;
+    if (!document.body.classList.contains("tvfull") || inBar() || inTvBar() || detailsOpen()) return;
     clearTimeout(player.__tvHide);
-    player.__tvHide = setTimeout(() => { if (!inBar() && !player.menuOpen) player.root.classList.remove("ctl"); }, 1500);
+    player.__tvHide = setTimeout(() => { if (!inBar() && !inTvBar() && !detailsOpen() && !player.menuOpen) player.root.classList.remove("ctl"); }, 1500);
   });
   addEventListener("routed", () => {
     if (state.route !== "watch") setFull(false);

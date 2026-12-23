@@ -897,5 +897,10 @@ export default {
  "{0}곡": "{0} brani",
 
  "누가 볼까요?": "Chi guarda?",
- "계정 추가": "Aggiungi account"
+ "계정 추가": "Aggiungi account",
+ "정보": "Info",
+ "자세히": "Dettagli",
+ "속도": "Velocità",
+ "설명 · 댓글 · 채널": "Descrizione, commenti e canale",
+ "설명이 없어요": "Nessuna descrizione"
 };
