@@ -20,7 +20,7 @@ async def main():
       for sc in (0,150,300):
         await p.evaluate(f"scrollTo(0,{sc})"); await p.wait_for_timeout(200); await p.focus("#mguide a[data-r=home]")
         seq=[]
-        for _ in range(6): await p.keyboard.press("ArrowDown"); seq.append(await p.evaluate("document.activeElement.dataset.r||document.activeElement.className"))
+        for _ in range(9): await p.keyboard.press("ArrowDown"); seq.append(await p.evaluate("document.activeElement.dataset.r||document.activeElement.className"))
         ok(f"Leiste runter {w} {sc}",seq[-1]=="me",seq); await p.focus("#mguide .me"); await p.keyboard.press("ArrowUp"); ok("Leiste hoch",await p.evaluate("document.activeElement.dataset.r")=="settings")
         await p.keyboard.press("ArrowRight"); ok("rechts in die Videos",await p.evaluate("!!document.activeElement.closest('#page')"))
     await p.set_viewport_size({"width":1920,"height":1080}); await p.evaluate("scrollTo(0,0)"); await p.wait_for_timeout(200)

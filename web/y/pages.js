@@ -2,7 +2,7 @@
 import { face, faceDialog } from "./faces.js";
 import { signedOut } from "./people.js";
 import { $, $$, el, esc, icon, api, lib, settings, local, toast, incognito, fmtTime, fmtViews, ago, thumb, normVideo, pickThumb, localUrl, safeHtml, linkify, dropCache, PUBLIC, GUEST, localLibrary, IPHONE, IPAD, siteName, KEEP, kept, modeReady, SERVER_SETTINGS, SERVER_VERSION, releaseUrl } from "./util.js";
-import { state, card, metaLine, chAvatar, channelCard, playlistCard, norm, remember, known, fillProgress, clearWatchedCache, infinite, avatar, subBtn, isSub, navigate, popup, mi, videoMenu, dialog, loadLib, setList, pageCleanup, renderGuideSubs, blockChannel, confirmDialog, refresh } from "./core.js";
+import { state, card, metaLine, chAvatar, channelCard, playlistCard, norm, remember, known, fillProgress, clearWatchedCache, infinite, avatar, subBtn, isSub, navigate, popup, mi, videoMenu, dialog, loadLib, setList, pageCleanup, renderGuideSubs, blockChannel, confirmDialog, refresh, askText } from "./core.js";
 import { SB_CATS } from "./player.js";
 import { SPEEDS } from "./speed.js";
 import { $t, LANG, LANGS, LOCALE, REGION, fmtShort, langLabel } from "./i18n.js";
@@ -646,7 +646,7 @@ export async function playlist(page, m, alive, restoring) {
     navigate("/feed/playlists", { replace: true });
   });
   $(".ren", page)?.addEventListener("click", async () => {
-    const t = prompt($t("새 이름"), p.title);
+    const t = await askText($t("새 이름"), p.title);
     if (!t || !t.trim()) return;
     const r = await lib("pl/rename", { method: "POST", body: { id, title: t.trim() } });
     state.lib.playlists[id] = r.playlist;
@@ -721,7 +721,7 @@ export async function channelsMgr(page) {
     }));
     const nb = $(".grp-new", page);
     if (nb) nb.onclick = async () => {
-      const n = (prompt($t("새 그룹 이름")) || "").trim().slice(0, 100);
+      const n = (await askText($t("새 그룹 이름"))).trim().slice(0, 100);
       if (!n) return;
       if (!(state.lib.groups || []).some((g) => g.name === n)) await saveGroups([...(state.lib.groups || []), { name: n, channels: [] }]);
       draw();
@@ -961,7 +961,7 @@ export async function playlists(page) {
     [["WL", $t("나중에 볼 동영상"), L.wl], ["LL", $t("좋아요 표시한 동영상"), L.likes]].map(([id, t, items]) => playlistCard({ id, title: t, count: items.length, first: items[0]?.id, author: $t("비공개") })).join("") +
     pls.map(([id, p]) => playlistCard({ id, title: p.title, count: p.count, first: p.first, author: $t("비공개") })).join("")}</div>`;
   $(".newpl", page).onclick = async () => {
-    const t = prompt($t("새 재생목록 이름"));
+    const t = await askText($t("새 재생목록 이름"));
     if (!t || !t.trim()) return;
     const r = await lib("pl/new", { method: "POST", body: { title: t.trim() } });
     state.lib.playlists[r.id] = r.playlist;

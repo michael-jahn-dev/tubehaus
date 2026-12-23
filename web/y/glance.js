@@ -108,6 +108,7 @@ export async function glance(box, info) {
     <div class="gl-mo gl-x">${a.chapters.map((c) => `<button class="gl-it" data-s="${c.start}"><em>${fmtTime(c.start)}</em><span dir="auto">${esc(c.title)}</span></button>`).join("")}</div>` : ""}
     <div class="gl-find gl-x"><input type="search" placeholder="${$t("영상에서 찾기")}" aria-label="${$t("영상에서 찾기")}"><div class="gl-hits"></div></div>
   </section>`;
+  dispatchEvent(new Event("glance"));
   const sec = $(".glance", box), input = $(".gl-find input", box), hits = $(".gl-hits", box);
   const find = () => {
     const q = input.value.trim().toLowerCase();
@@ -123,7 +124,9 @@ export async function glance(box, info) {
     const it = e.target.closest("[data-s]");
     if (it) return seek(+it.dataset.s);
     const kw = e.target.closest("[data-kw]");
-    if (kw) { sec.classList.add("open"); $(".gl-more", sec).textContent = $t("접기"); input.value = kw.dataset.kw; find(); input.focus(); return; }
+    if (kw) { sec.classList.add("open"); $(".gl-more", sec).textContent = $t("접기"); input.value = kw.dataset.kw; find();
+      if (!document.documentElement.classList.contains("tv")) input.focus();      // there it would open the keyboard
+      return; }
     if (e.target.closest(".gl-h")) { const o = sec.classList.toggle("open"); $(".gl-more", sec).textContent = o ? $t("접기") : $t("더 보기"); }
   });
 }

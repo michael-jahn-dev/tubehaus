@@ -47,7 +47,7 @@ async def main():
     await p.wait_for_timeout(800); n=await p.locator("#tvd .cm").count(); ok("weitere Kommentare geladen",n>25,n)
     await k("ArrowLeft"); print("  links:",await F())
     seq=[]
-    for _ in range(4): seq.append(await F()); await k("ArrowLeft")
+    for _ in range(5): seq.append(await F()); await k("ArrowLeft")
     seq.append(await F()); print("  Reihe links",seq)
     await k("ArrowRight"); ok("Abo-Knopf",await F()=="sub",await F()); await S("left"); await k("Enter"); await p.wait_for_timeout(600); print("  Abo:",await p.locator("#tvd .subbtn").inner_text(),await F(),await p.evaluate("document.querySelector(\"#popup\").className+document.querySelector(\"#popup\").innerText")); await S("sub")
     await k("Escape"); ok("Rückfrage zu, Details offen",await p.locator("#popup.show").count()==0 and await p.locator("#tvd").count()==1); print("  Fokus danach",await F())

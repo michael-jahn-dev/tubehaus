@@ -208,7 +208,7 @@ function shortsKey(dir, ok, repeat) {
   }
   const cur = document.activeElement, rail = $("#mguide"), rtl = document.documentElement.dir === "rtl", video = () => player.root.focus({ preventScroll: true });
   if (rail.contains(cur)) { if (dir !== (rtl ? "left" : "right")) return false; video(); return true; }
-  const slide = player.root.closest(".short-slide"), bs = slide ? [...$$(".ss-act button", slide), ...$$(".ss-ch .subbtn", slide)].filter(visible) : [], i = bs.indexOf(cur);
+  const slide = player.root.closest(".short-slide"), bs = slide ? [...$$(".ss-act button", slide), ...$$(".ss-ch .subbtn, .ss-audio", slide)].filter(visible) : [], i = bs.indexOf(cur);
   if (i < 0) {
     if (ok) { if (!repeat) { if (player.autoMuted) player.unmute(); else player.toggle(); } }
     else if (dir === "right") (bs[0] || player.root).focus({ preventScroll: true });
@@ -302,7 +302,7 @@ export function initTV() {
     if (field && !out && (typing || field.matches("select, input[type=range]"))) {
       // text box, drop-down, slider: left/right stay with the field (caret, value); up/down walk on from this very field
       if (searchOpen()) return;          // the box walks through its suggestions itself (main.js)
-      if (k === "ArrowDown" || k === "ArrowUp") { e.preventDefault(); e.stopImmediatePropagation(); move(arrows[k], field); }
+      if (k === "ArrowDown" || k === "ArrowUp") { e.preventDefault(); e.stopImmediatePropagation(); if (!detailsOpen() || !watchKey(e)) move(arrows[k], field); }
       return;
     }
     // channel up/down (LG remote) and page up/down scroll a long page such as the settings

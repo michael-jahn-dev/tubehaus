@@ -2,7 +2,7 @@
 // in it) with search, settings and who is watching in it, so there is no header; and where the focus goes when a page
 // opens. The arrows themselves are in tv.js.
 import { $t } from "./i18n.js";
-import { $, $$, icon, ME } from "./util.js";
+import { $, $$, icon, toast, incognito, ME } from "./util.js";
 import { state, navigate } from "./core.js";
 import { openWho } from "./people.js";
 
@@ -49,7 +49,30 @@ export function initTvHome() {
   const s = make("button", "ri", "search", $t("검색"));
   s.onclick = openSearch;
   r.prepend(s);
-  const set = make("a", "ri end", "gear", $t("설정"));
+  const trends = make("a", "ri", "trending", $t("인기 급상승"));
+  trends.href = "/feed/trending";
+  trends.dataset.nav = "";
+  trends.dataset.r = "trending";
+  $('a[data-r="you"]', r).before(trends);
+  // the header's bell: its list opens beside the rail, and its number is shown here too
+  const bell = make("button", "ri end bell", "bell", $t("알림")), num = $("#bell .badge");
+  const count = document.createElement("i");
+  bell.append(count);
+  const same = () => { count.textContent = num.hidden ? "" : num.textContent; };
+  new MutationObserver(same).observe(num, { attributes: true, childList: true, characterData: true, subtree: true });
+  same();
+  bell.onclick = async () => { await $("#bell").onclick({ currentTarget: bell }); $("#popup .nt")?.focus({ preventScroll: true }); };
+  // incognito: named by what it does next, teal while it is on
+  const inc = make("button", "ri inc", "incognito", "");
+  const state_ = () => { inc.lastChild.textContent = $t(incognito.on ? "시크릿 모드 끄기" : "시크릿 모드 켜기"); inc.setAttribute("aria-label", inc.lastChild.textContent); inc.classList.toggle("on", incognito.on); };
+  inc.onclick = () => {
+    incognito.set(!incognito.on);
+    state_();
+    toast(incognito.on ? $t("시크릿 모드: 이 탭을 닫거나 끌 때까지 보고 찾은 것이 기록되지 않아요") : $t("시크릿 모드를 껐어요"));
+  };
+  state_();
+  r.append(bell, inc);
+  const set = make("a", "ri", "gear", $t("설정"));
   set.href = "/settings";
   set.dataset.nav = "";
   set.dataset.r = "settings";

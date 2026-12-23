@@ -202,6 +202,16 @@ q.addEventListener("keydown", (e) => {
     $$(".sg", sugg).forEach((x, i) => x.classList.toggle("on", i === sIdx));
     if (sIdx >= 0) q.value = sItems[sIdx];
   }
+  // a remote: right, on an old search, goes to its Delete; OK deletes it, left goes back
+  if (document.documentElement.classList.contains("tv") && sIdx >= 0) {
+    const x = $$(".sg", sugg)[sIdx]?.querySelector(".sg-x");
+    if (x && e.key === "ArrowRight") { e.preventDefault(); x.classList.add("on"); }
+    else if (x?.classList.contains("on") && e.key === "Enter") {
+      e.preventDefault();
+      q.value = "";
+      x.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    } else if (x?.classList.contains("on")) { x.classList.remove("on"); if (e.key === "ArrowLeft") e.preventDefault(); }
+  }
   if (e.key === "Escape") { sugg.hidden = true; q.blur(); }
 });
 sugg.addEventListener("mousedown", (e) => {

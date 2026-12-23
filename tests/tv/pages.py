@@ -24,8 +24,8 @@ async def main():
     # Ende
     async def ende():
         await p.goto(O+"/watch?v=vid00000003"); await p.wait_for_timeout(3500); await P("player.video.currentTime=player.video.duration-1.2"); await p.wait_for_timeout(2600)
-    await ende(); await S("end"); ok("Ende: Jetzt abspielen gewaehlt","go" in await F(),await F()); await k("ArrowLeft"); ok("links: Abbrechen","cancel" in await F(),await F()); await k("Enter"); u=p.url; await p.wait_for_timeout(1000); ok("abgebrochen",await p.locator(".ytp-end.show").count()==0 and p.url==u,await F()); await S("endcan")
-    await ende(); await k("Escape"); ok("Zurueck bricht ab",await p.locator(".ytp-end.show").count()==0 and "vid00000003" in p.url)
+    await ende(); await S("end"); ok("Ende: Jetzt abspielen gewaehlt","go" in await F(),await F()); await k("ArrowLeft"); ok("links: Abbrechen","cancel" in await F(),await F()); await k("Enter"); u=p.url; await p.wait_for_timeout(1000); ok("abgebrochen",await p.locator(".ytp-end.show .cnt").count()==0 and p.url==u,await F()); await S("endcan")
+    await ende(); await k("Escape"); ok("Zurueck bricht ab",await p.locator(".ytp-end.show .cnt").count()==0 and "vid00000003" in p.url)
     await ende(); await k("Enter"); await p.wait_for_timeout(1500); ok("OK: naechstes","vid00000003" not in p.url,p.url)
     await k("ArrowDown"); await P("player.openMenu('main')"); await p.wait_for_timeout(300); await S("pmenu"); a0=await p.evaluate("(async()=>(await import('/y/util.js')).settings.autoplay)()"); await p.evaluate("document.querySelector('.ytp-menu [data-a=autoplay]').click()"); ok("Autoplay schaltet",a0!=await p.evaluate("(async()=>(await import('/y/util.js')).settings.autoplay)()")); await p.evaluate("document.querySelector('.ytp-menu [data-a=autoplay]').click()")
     # Titel-Einstellungen: DeArrow und "Titel uebersetzen" gelten auch in der Leiste und den Details
