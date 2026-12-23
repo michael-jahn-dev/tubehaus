@@ -929,7 +929,9 @@ var stdin_default = {
   "아시아": "Asia",
   "유럽": "Eropa",
   "아메리카": "Amerika",
-  "영상이 자주 끊기면 바꿔 보세요. 고른 곳이 꽉 차면 다른 곳에서 받아요 (다음 영상부터)": "Ganti jika video sering tersendat. Jika yang dipilih penuh, server lain dipakai (mulai video berikutnya)"
+  "영상이 자주 끊기면 바꿔 보세요. 고른 곳이 꽉 차면 다른 곳에서 받아요 (다음 영상부터)": "Ganti jika video sering tersendat. Jika yang dipilih penuh, server lain dipakai (mulai video berikutnya)",
+  "누가 볼까요?": "Siapa yang menonton?",
+  "계정 추가": "Tambah akun"
 };
 export {
   stdin_default as default

@@ -47,6 +47,8 @@
   #codebtn:focus { border-color: var(--blue); outline: 3px solid var(--blue); outline-offset: 2px; }  /* seen from the sofa */
   #iv + .sso { margin-top: 16px; }
   .or { text-align: center; color: var(--fg2); font-size: 13px; margin: 16px 0 -6px; }
+  #back { margin-top: 10px; background: transparent; color: var(--fg); border: 1px solid var(--line); }
+  #back:focus { outline: 3px solid var(--blue); outline-offset: 2px; }
   .guest { text-align: center; margin: 14px 0 0; font-size: 14px; }
   [hidden] { display: none !important; }
 </style>
@@ -153,7 +155,17 @@
       return u.origin === location.origin ? u.pathname + u.search + u.hash : "/";
     } catch { return "/"; }
   })();
-  const q = "?r=" + encodeURIComponent(back);
+  // "Add account" (people.js): the next sign-in joins whoever is signed in in this browser instead of replacing them.
+  // The page that led here has said so in a cookie; leaving takes it back, and so does any other visit to this page
+  const adding = new URLSearchParams(location.search).get("add") === "1";
+  const notAdding = () => { document.cookie = "th_add=; Path=/api/p/auth; Max-Age=0; SameSite=Lax"; };
+  const cancel = () => { notAdding(); location.replace(new URL(back, location.origin).href); };
+  if (!adding) notAdding();
+  else addEventListener("keydown", (e) => {
+    const typing = /^(INPUT|SELECT)$/.test(e.target.tagName) && e.target.value;
+    if (e.keyCode === 461 || e.keyCode === 10009 || e.key === "GoBack" || e.key === "BrowserBack" || (e.key === "Escape" && !typing)) { e.preventDefault(); cancel(); }
+  });
+  const q = "?r=" + encodeURIComponent(back) + (adding ? "&add=1" : "");
   // signing in with a code (codesignin.js): this device shows a code, a phone that is signed in allows it. Not for
   // someone signing in on the phone to allow something, and on a TV it opens by itself (no on-screen keyboard)
   const approving = /^\/(activate|y\/activate\.html|api\/p\/auth\/app)([/?#]|$)/.test(back);
@@ -170,7 +182,7 @@
   const openCode = () => {
     $("main").hidden = true;
     import("/y/codesignin.js").then((m) => m.codeView(document.querySelector(".card"), {
-      back, tv: onTV, onClose: () => { $("main").hidden = false; codeBtn.focus(); },
+      back, tv: onTV, onCancel: adding ? cancel : null, onClose: () => { $("main").hidden = false; codeBtn.focus(); },
     })).catch(() => {
       $("main").hidden = false;
       $("err").textContent = $t("코드를 받지 못했어요. 다시 해 보세요");
@@ -178,6 +190,16 @@
   };
   $("title").textContent = signup ? $t("계정 만들기") : $t("로그인");
   $("sub").textContent = $t("이 서버를 쓰려면 계정이 필요해요. 이메일 같은 개인정보는 받지 않아요.");
+  if (adding) {
+    if (!signup) $("title").textContent = $t("계정 추가");
+    $("sub").hidden = true;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.id = "back";
+    b.textContent = $t("취소");
+    b.onclick = cancel;
+    $("switch").before(b);
+  }
   $("lu").textContent = $t("사용자 이름");
   $("lp").textContent = $t("비밀번호");
   $("hu").textContent = signup ? $t("영문 소문자, 숫자, _ 로 3~24자") : "";
@@ -324,7 +346,7 @@
   // guest mode on a public instance whose reverse proxy offers it (it answers /y/guest-mode and lets a browser with
   // the th_guest cookie past the sign-up wall, docs/public-instance.md): a button above the form; the library stays
   // in the browser, as it does for everyone on a public instance
-  if (!approving) fetch("/y/guest-mode", { method: "HEAD", cache: "no-store" }).then((r) => {
+  if (!approving && !adding) fetch("/y/guest-mode", { method: "HEAD", cache: "no-store" }).then((r) => {
     if (!r.ok || document.getElementById("guestbtn")) return;
     const b = document.createElement("button");
     b.type = "button";
@@ -344,7 +366,7 @@
   fetch("/api/p/auth/me", { credentials: "same-origin" }).then((r) => r.json()).then((d) => {
     // HT_GUESTS: an account is optional here, so say so and offer the way back (not on the way to allowing a device:
     // that takes an account, and "back" would only lead here again)
-    if (d.guests && !approving) {
+    if (d.guests && !approving && !adding) {
       $("sub").textContent = $t("계정이 있으면 구독과 기록이 서버에 저장돼서 어느 기기에서나 이어져요. 이메일 같은 개인정보는 받지 않아요.");
       const g = document.createElement("p");
       g.className = "guest";
@@ -367,7 +389,7 @@
       codeBtn.id = "codebtn";
       codeBtn.textContent = $t("코드로 로그인");
       codeBtn.onclick = openCode;
-      $("switch").before(codeBtn);
+      ($("back") || $("switch")).before(codeBtn);
       if (!FIRST_VISIT && (onTV || new URLSearchParams(location.search).get("code") === "1")) openCode();
     }
     if (!d.sso) return;

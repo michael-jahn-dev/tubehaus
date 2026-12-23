@@ -931,4 +931,6 @@ export default {
  "유럽": "Châu Âu",
  "아메리카": "Châu Mỹ",
  "영상이 자주 끊기면 바꿔 보세요. 고른 곳이 꽉 차면 다른 곳에서 받아요 (다음 영상부터)": "Hãy đổi nếu video hay bị giật. Khi máy chủ đã chọn bị đầy, máy chủ khác sẽ được dùng (từ video tiếp theo)",
+ "누가 볼까요?": "Ai đang xem?",
+ "계정 추가": "Thêm tài khoản"
 };

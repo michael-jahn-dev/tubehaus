@@ -8631,6 +8631,137 @@ class CodeSignIn(unittest.TestCase):
         self.assertEqual(cookies[1], "th_code=; Path=/api/p/auth/code; Max-Age=0")
 
 
+class SwitchAccounts(unittest.TestCase):
+    """Several people signed in in one browser (a shared TV): adding one, switching, signing out, staying signed in."""
+    setUp, http = CodeSignIn.setUp, CodeSignIn.http
+
+    def sign_in(self, jar, user, add=False):
+        ts.auth_tries.clear()
+        if add:
+            jar[ts.ADD_COOKIE] = "1"
+        users = ts.jload(ts.USERS, {})
+        users.setdefault(user, {"salt": "00", "gen": 1, "created": 1})["hash"] = ts._pw_hash("pw-" + user, b"\0")
+        ts.jsave(ts.USERS, users)
+        st, d, sets, _ = self.http("POST", "/api/p/auth/login", {"username": user, "password": "pw-" + user}, jar=jar)
+        self.assertEqual((st, d.get("user")), (200, user))
+        return sets
+
+    def me(self, jar):
+        st, d, sets, _ = self.http("GET", "/api/p/auth/me", jar=jar)
+        self.assertEqual(st, 200)
+        return d["user"], d["people"], sets
+
+    def switch(self, jar, user, **kw):
+        return self.http("POST", "/api/p/auth/switch", {"user": user}, jar=jar, **kw)[:2]
+
+    def two(self):
+        jar = {}
+        self.sign_in(jar, "alice")
+        self.sign_in(jar, "bob", add=True)
+        return jar
+
+    def test_one_person_has_no_second_cookie(self):
+        jar = {}
+        self.sign_in(jar, "alice")
+        self.assertEqual(self.me(jar)[:2], ("alice", ["alice"]))
+        self.assertEqual(set(jar), {ts.COOKIE})
+
+    def test_add_and_switch(self):
+        jar = self.two()
+        self.assertNotIn(ts.ADD_COOKIE, jar)               # used up
+        self.assertEqual(self.me(jar)[:2], ("bob", ["alice", "bob"]))
+        self.assertEqual(self.switch(jar, "alice"), (200, {"ok": True, "user": "alice"}))
+        self.assertEqual(self.me(jar)[:2], ("alice", ["alice", "bob"]))
+        self.assertEqual(self.switch(jar, "bob")[0], 200)
+        self.assertEqual(self.me(jar)[0], "bob")
+
+    def test_added_with_a_code(self):
+        jar = {}
+        self.sign_in(jar, "alice")
+        jar[ts.ADD_COOKIE] = "1"
+        code = self.http("POST", "/api/p/auth/code/start", {}, jar=jar)[1]["code"]
+        self.assertEqual(self.http("POST", "/api/p/auth/code/allow", {"code": code, "user": "bob"}, jar={ts.COOKIE: ts.session_make("bob", 1)})[0], 200)
+        ts.sign_codes[code]["last"] = 0.0
+        self.assertEqual(self.http("POST", "/api/p/auth/code/poll", {}, jar=jar)[1].get("user"), "bob")
+        self.assertEqual(self.me(jar)[:2], ("bob", ["alice", "bob"]))
+
+    def test_any_other_sign_in_replaces(self):
+        jar = {}
+        self.sign_in(jar, "alice")
+        self.sign_in(jar, "bob")
+        self.assertEqual(self.me(jar)[:2], ("bob", ["bob"]))
+        self.assertEqual(self.switch(jar, "alice")[0], 404)
+        self.assertEqual(self.me(jar)[0], "bob")
+
+    def test_only_who_signed_in_here(self):
+        jar = {}
+        self.sign_in(jar, "alice")
+        self.assertEqual(self.switch(jar, "bob")[0], 404)
+        self.assertEqual(self.switch({}, "alice")[0], 404)
+        good = ts.session_make("bob", 1)
+        for bad in ("bob", good[:-1] + ("0" if good[-1] != "0" else "1"), good.replace("bob", "alice"), "~~", "bob.1.1.00"):
+            self.assertEqual(self.switch({**jar, ts.PEOPLE_COOKIE: bad}, "bob")[0], 404, bad)
+
+    def test_not_from_another_site(self):
+        jar = self.two()
+        self.assertEqual(self.switch(jar, "alice", headers={"Sec-Fetch-Site": "cross-site"})[0], 403)
+        self.assertEqual(self.me(jar)[0], "bob")
+
+    def test_signing_out_leaves_the_others(self):
+        jar = self.two()
+        st, d, _, _ = self.http("POST", "/api/p/auth/logout", {}, jar=jar)
+        self.assertEqual((st, d), (200, {"ok": True, "user": "alice"}))
+        self.assertEqual(self.me(jar)[:2], ("alice", ["alice"]))
+        self.assertEqual(set(jar), {ts.COOKIE})
+        self.assertEqual(self.http("POST", "/api/p/auth/logout", {}, jar=jar)[1], {"ok": True})
+        self.assertEqual(jar, {})
+
+    def test_signed_out_everywhere_is_gone_here_too(self):
+        jar = self.two()
+        users = ts.jload(ts.USERS, {})
+        users["alice"]["gen"] += 1
+        ts.jsave(ts.USERS, users)
+        self.assertEqual(self.me(jar)[:2], ("bob", ["bob"]))
+        self.assertEqual(self.switch(jar, "alice")[0], 404)
+        self.http("POST", "/api/p/auth/logout", {"all": True}, jar=jar)
+        self.assertEqual(self.me(jar)[:2], (None, []))
+
+    def test_changed_password_keeps_the_others(self):
+        jar = self.two()
+        self.assertEqual(self.http("POST", "/api/p/auth/password", {"old": "pw-bob", "new": "a-new-secret"}, jar=jar)[0], 200)
+        self.assertEqual(self.me(jar)[:2], ("bob", ["alice", "bob"]))
+
+    def test_used_sessions_are_made_new_once_a_day(self):
+        jar = self.two()
+        self.assertEqual(self.me(jar)[2], [])                # just signed in
+        real = ts.time.time
+        self.addCleanup(setattr, ts.time, "time", real)
+        ts.time.time = lambda: real() + 20 * 86400
+        old = dict(jar)
+        self.assertEqual(len(self.me(jar)[2]), 2)
+        self.assertNotEqual(jar[ts.COOKIE], old[ts.COOKIE])
+        self.assertEqual(self.me(jar)[2], [])
+        ts.time.time = lambda: real() + 45 * 86400           # past the first 30 days
+        self.assertEqual(self.me(jar)[:2], ("bob", ["alice", "bob"]))
+        self.assertEqual(self.me(old)[:2], (None, []))
+        ts.time.time = lambda: real() + 90 * 86400           # not used for longer than that
+        self.assertEqual(self.me(jar)[:2], (None, []))
+
+    def test_cookies_are_for_the_server_only(self):
+        for line in self.sign_in(self.two(), "carol", add=True):
+            if not line.startswith(ts.ADD_COOKIE):
+                self.assertIn("HttpOnly", line)
+                self.assertIn("SameSite=Lax", line)
+
+    def test_not_more_than_fit(self):
+        jar = {}
+        for i in range(ts.PEOPLE_MAX + 2):
+            self.sign_in(jar, "user%d" % i, add=i > 0)
+        user, people, _ = self.me(jar)
+        self.assertEqual((user, len(people)), ("user%d" % (ts.PEOPLE_MAX + 1), ts.PEOPLE_MAX))
+        self.assertIn(user, people)
+
+
 class CaddyCompression(unittest.TestCase):
     # the server never compresses: Caddy's encode does, for the types its match lists
     def match(self, name):

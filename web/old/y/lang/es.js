@@ -929,7 +929,9 @@ var stdin_default = {
   "아시아": "Asia",
   "유럽": "Europa",
   "아메리카": "América",
-  "영상이 자주 끊기면 바꿔 보세요. 고른 곳이 꽉 차면 다른 곳에서 받아요 (다음 영상부터)": "Cámbialo si los vídeos se cortan a menudo. Si el elegido está lleno, se usa otro (desde el próximo vídeo)"
+  "영상이 자주 끊기면 바꿔 보세요. 고른 곳이 꽉 차면 다른 곳에서 받아요 (다음 영상부터)": "Cámbialo si los vídeos se cortan a menudo. Si el elegido está lleno, se usa otro (desde el próximo vídeo)",
+  "누가 볼까요?": "¿Quién está viendo?",
+  "계정 추가": "Añadir cuenta"
 };
 export {
   stdin_default as default

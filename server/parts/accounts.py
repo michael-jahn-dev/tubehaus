@@ -77,6 +77,32 @@ def session_user(token):
     return user if u and str(u.get("gen", 0)) == gen else None
 
 
+# Several people in one browser (a shared TV): their sessions side by side in one more HttpOnly cookie, so switching
+# asks for nothing again. COOKIE stays the one in use; PEOPLE is only there with two or more people signed in, and
+# holds all of them. Someone is added only when the page asked for it (ADD_COOKIE, "Add account"): any other sign-in
+# replaces the session before it, as ever.
+PEOPLE_COOKIE = "th_people"
+ADD_COOKIE = "th_add"
+PEOPLE_MAX = 8
+SESSION_RENEW = 86400        # a session in use is made new once a day, so a TV that is used stays signed in
+
+
+def people_read(value):
+    """[(user, token)] of PEOPLE_COOKIE's sessions that are still good, each person once"""
+    out = {}
+    for tok in str(value or "").split("~")[:PEOPLE_MAX]:
+        user = tok and session_user(tok)
+        if user:
+            out.setdefault(user, tok)
+    return list(out.items())
+
+
+def session_renewed(token):
+    """the same session with its full time again, or the token itself when that was given less than a day ago"""
+    user, exp, gen, _ = token.split(".")
+    return token if int(exp) - time.time() > SESSION_DAYS * 86400 - SESSION_RENEW else session_make(user, gen)
+
+
 SIGNINS = f"{STATE}/signins.json"
 signin_lk = threading.Lock()
 SIGNIN_HOW = ("password", "sign-up", "sso", "code", "app", "everywhere")

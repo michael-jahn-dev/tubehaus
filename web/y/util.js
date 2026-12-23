@@ -146,9 +146,11 @@ function serverCookie() {
 }
 serverCookie();
 addEventListener("settings", (e) => { if (e.detail === "streamServer") { serverCookie(); dropCache("/api/v1/videos/"); } });
+// on: this page is on its way to another account (people.js) and must save nothing more, here or on the server
+export const leaving = { on: false };
 export const local = {
   get(k, d) { try { const v = localStorage.getItem("yt." + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem("yt." + k, JSON.stringify(v)); return true; } catch { return false; } },   // false: not stored (full)
+  set(k, v) { if (leaving.on) return false; try { localStorage.setItem("yt." + k, JSON.stringify(v)); return true; } catch { return false; } },   // false: not stored (full)
 };
 
 // ---------------------------------------------------------------- server
@@ -217,6 +219,8 @@ export async function api(path, { method = "GET", body, ttl = 0, signal, quiet =
 export let PUBLIC = false;
 // watching without an account on a server with accounts (HT_GUESTS): the library stays in this browser too
 export let GUEST = false;
+// the account signed in, and everyone signed in in this browser (a shared TV, people.js), it included
+export let ME = "", PEOPLE = [];
 // the server is a public instance (its accounts may still keep their library on it: PUBLIC is then false for them)
 export let INSTANCE_PUBLIC = false;
 export let STREAM_SERVERS = [];         // the places its videos can come from (health), when there is a choice
@@ -258,6 +262,8 @@ export const modeReady = fetch("/api/p/health", { credentials: "same-origin" })
     // a new server: how it will be used comes first
     if (h.setup) { location.replace("/y/server.html"); return new Promise(() => { }); }
     return fetch("/api/p/auth/me", { credentials: "same-origin" }).then((r) => r.json()).then((m) => {
+      ME = typeof m.user === "string" ? m.user : "";
+      PEOPLE = Array.isArray(m.people) ? m.people : [];
       if (h.guests) {
         GUEST = !m.user;
         PUBLIC = PUBLIC || GUEST;

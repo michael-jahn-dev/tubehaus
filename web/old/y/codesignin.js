@@ -53,7 +53,7 @@ const post = (what, body) => {
   });
 };
 const shown = (c) => c.slice(0, 4) + "-" + c.slice(4);
-function codeView(card, { back = "/", tv = false, onClose } = {}) {
+function codeView(card, { back = "/", tv = false, onClose, onCancel } = {}) {
   if (!document.getElementById("cvcss")) document.head.append(el("style", { id: "cvcss" }, CSS));
   const [before, after] = $t("또는 로그인된 휴대폰이나 컴퓨터에서 {0} 에 들어가서 이 코드를 입력하세요", "").split("");
   const codeText = el("span", { "aria-hidden": "true" }), spoken = el("span", { class: "sr" });
@@ -62,6 +62,7 @@ function codeView(card, { back = "/", tv = false, onClose } = {}) {
   const newBtn = el("button", { type: "button" }, $t("새 코드 받기"));
   const copyBtn = tv ? null : el("button", { type: "button" }, $t("링크 복사"));
   const otherBtn = el("button", { type: "button" }, $t("다른 방법으로 로그인"));
+  const cancelBtn = onCancel ? el("button", { type: "button" }, $t("취소")) : null;
   const heading = el("h1", { tabindex: "-1" }, $t("코드로 로그인"));
   const box = el(
     "section",
@@ -85,7 +86,7 @@ function codeView(card, { back = "/", tv = false, onClose } = {}) {
       ),
       qrBox
     ),
-    el("div", { class: "cvbtns" }, newBtn, copyBtn, otherBtn)
+    el("div", { class: "cvbtns" }, newBtn, copyBtn, otherBtn, cancelBtn)
   );
   card.classList.add("cvwide");
   card.classList.toggle("cvtv", !!tv);
@@ -237,6 +238,14 @@ function codeView(card, { back = "/", tv = false, onClose } = {}) {
       t.remove();
     }
     if (ok) say($t("링크를 복사했어요"), "ok");
+  };
+  if (cancelBtn) cancelBtn.onclick = () => {
+    closed = true;
+    run++;
+    clearTimeout(timer);
+    clearInterval(tick);
+    post("cancel").catch(() => {
+    }).then(onCancel);
   };
   otherBtn.onclick = () => {
     closed = true;

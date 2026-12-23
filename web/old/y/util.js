@@ -183,6 +183,7 @@ addEventListener("settings", (e) => {
     dropCache("/api/v1/videos/");
   }
 });
+const leaving = { on: false };
 const local = {
   get(k, d) {
     try {
@@ -193,6 +194,7 @@ const local = {
     }
   },
   set(k, v) {
+    if (leaving.on) return false;
     try {
       localStorage.setItem("yt." + k, JSON.stringify(v));
       return true;
@@ -269,6 +271,7 @@ async function api(path, { method = "GET", body, ttl = 0, signal, quiet = false 
 }
 let PUBLIC = false;
 let GUEST = false;
+let ME = "", PEOPLE = [];
 let INSTANCE_PUBLIC = false;
 let STREAM_SERVERS = [];
 let SERVER_MAX_H = Infinity;
@@ -307,6 +310,8 @@ const modeReady = fetch("/api/p/health", { credentials: "same-origin" }).then((r
     });
   }
   return fetch("/api/p/auth/me", { credentials: "same-origin" }).then((r) => r.json()).then((m) => {
+    ME = typeof m.user === "string" ? m.user : "";
+    PEOPLE = Array.isArray(m.people) ? m.people : [];
     if (h.guests) {
       GUEST = !m.user;
       PUBLIC = PUBLIC || GUEST;
@@ -747,7 +752,9 @@ export {
   LINKS,
   LIVE_CC_ENGINES,
   LOGO,
+  ME,
   MUSIC_LIKES_MAX,
+  PEOPLE,
   PUBLIC,
   SERVER_MAX_H,
   SERVER_SETTINGS,
@@ -768,6 +775,7 @@ export {
   icon,
   incognito,
   kept,
+  leaving,
   lib,
   linkify,
   local,

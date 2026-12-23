@@ -1,3 +1,4 @@
+import { signedOut } from "./people.js";
 import { $, $$, el, esc, icon, api, lib, settings, local, toast, incognito, fmtTime, fmtViews, ago, thumb, normVideo, pickThumb, localUrl, safeHtml, linkify, dropCache, PUBLIC, INSTANCE_PUBLIC, GUEST, localLibrary, IPHONE, IPAD, siteName, KEEP, kept, modeReady, SERVER_SETTINGS, SERVER_VERSION, STREAM_SERVERS, releaseUrl } from "./util.js";
 import { state, card, metaLine, chAvatar, channelCard, playlistCard, norm, remember, known, fillProgress, clearWatchedCache, infinite, avatar, subBtn, isSub, navigate, popup, mi, videoMenu, dialog, loadLib, setList, pageCleanup, renderGuideSubs, blockChannel, hideVideos, hideImported, hiddenSettled, confirmDialog, refresh } from "./core.js";
 import { SB_CATS } from "./player.js";
@@ -1478,9 +1479,7 @@ function settingsPage(page) {
     const r = el(`<div class="sx-row sx-acct"><span class="sx-tx"><b>${esc($t("{0} 으로 로그인했어요", d.user))}</b></span>${d.sso && !d.sso_linked ? `<a class="pill ghost" href="/api/p/auth/oidc?link=1&r=%2Fsettings">${esc($t("{0} 연결", d.sso))}</a>` : ""}${d.code_sign_in ? `<a class="pill ghost" href="/activate">${esc($t("TV나 다른 기기 로그인"))}</a>` : ""}<button class="pill ghost chpw">${$t("비밀번호 바꾸기")}</button><button class="pill ghost signins">${$t("최근 로그인")}</button><button class="pill ghost logout">${$t("로그아웃")}</button>${INSTANCE_PUBLIC ? `<button class="pill ghost delacct">${$t("계정 삭제")}</button>` : ""}</div>`);
     $("#sx-data .sx-rows", page).prepend(r);
     $(".logout", r).onclick = async () => {
-      await api("/api/p/auth/logout", { method: "POST", body: {} }).catch(() => {
-      });
-      location.href = "/login";
+      signedOut(await api("/api/p/auth/logout", { method: "POST", body: {} }).catch(() => null));
     };
     $(".signins", r).onclick = async () => {
       let list = [];
@@ -1506,8 +1505,7 @@ function settingsPage(page) {
       $(".all-out", box).onclick = async () => {
         if (!await confirmDialog($t("이 기기를 포함한 모든 기기, TV, 앱에서 로그아웃할까요?"), $t("모두 로그아웃"))) return;
         try {
-          await api("/api/p/auth/logout", { method: "POST", quiet: true, body: { all: true } });
-          location.href = "/login";
+          signedOut(await api("/api/p/auth/logout", { method: "POST", quiet: true, body: { all: true } }));
         } catch (err) {
           toast(err.message);
         }
@@ -1526,11 +1524,9 @@ function settingsPage(page) {
         const b = $("button[type=submit]", f);
         b.disabled = true;
         try {
-          await api("/api/p/auth/delete", { method: "POST", quiet: true, body: { password: f.pw.value } });
+          const left = await api("/api/p/auth/delete", { method: "POST", quiet: true, body: { password: f.pw.value } });
           toast($t("계정을 지웠어요"));
-          setTimeout(() => {
-            location.href = "/signup";
-          }, 1200);
+          setTimeout(() => signedOut(left, "/signup"), 1200);
         } catch (err) {
           toast(err.message);
           b.disabled = false;

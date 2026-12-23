@@ -7,6 +7,7 @@ import * as P from "./pages.js";
 import * as MU from "./music.js";
 import { watch, shorts, initMini, dockMini, stopPlayer, playMini } from "./watch.js";
 import { initTV } from "./tv.js";
+import { initPeople, peopleMenu, switchTo, addAccount } from "./people.js";
 import { initDeArrow } from "./dearrow.js";
 import { initAvatars } from "./avatars.js";
 import { startReceiver, deviceName } from "./cast.js";
@@ -311,13 +312,16 @@ $("#acct").onclick = (e) => {
   // watching without an account (HT_GUESTS): the menu starts with Sign in
   const sign = GUEST ? mi("login", "account", $t("로그인")) + "<hr>" : "";
   const th = { system: $t("기기 테마 사용"), dark: $t("어두운 테마"), light: $t("밝은 테마"), spatial: $t("유리 테마"), "spatial-light": $t("밝은 유리 테마") };
-  popup(e.currentTarget, `<div class="acct-h">${icon("account")}<div><b>${esc(siteName())}</b><span>${$t(GUEST ? "이 브라우저의 라이브러리" : "내 라이브러리")}</span></div></div><hr>` + sign +
+  const head = `<div class="acct-h">${icon("account")}<div><b>${esc(siteName())}</b><span>${$t(GUEST ? "이 브라우저의 라이브러리" : "내 라이브러리")}</span></div></div><hr>`;
+  popup(e.currentTarget, (peopleMenu() || head) + sign +
     mi("you", "libr", $t("내 페이지")) + mi("history", "history", $t("시청 기록")) + mi("subs", "subs", $t("구독 관리")) +
     mi("incognito", "incognito", $t(incognito.on ? "시크릿 모드 끄기" : "시크릿 모드 켜기")) + "<hr>" +
     mi("theme", "dark", $t("디자인: ") + th[settings.theme]) + mi("lang", "globe", langLabel() + ": " + LANGS.find(([c]) => c === LANG)[1]) +
     mi("settings", "gear", $t("설정")) + mi("keys", "keyboard", $t("단축키")),
     (a) => {
       if (a === "login") toGate();
+      if (a.startsWith("who:")) switchTo(a.slice(4));
+      if (a === "who-add") addAccount();
       if (a === "you") navigate("/feed/you");
       if (a === "history") navigate("/feed/history");
       if (a === "incognito") {
@@ -372,6 +376,7 @@ function step(name, fn) {
 step("mini", initMini);
 step("hover", initCardHover);
 step("tv", initTV);
+step("people", () => initPeople({ stop: () => { MU.pauseMusic(); stopPlayer(); }, pause: () => { MU.pauseMusic(); player.video.pause(); } }));
 step("dearrow", initDeArrow);
 step("avatars", initAvatars);
 // pictures fade in once loaded (app.css: Motion): mark each picture when it is there, or when it failed

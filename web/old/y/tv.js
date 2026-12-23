@@ -1,6 +1,7 @@
 var _a, _b;
 import { $t } from "./i18n.js";
 import { $, $$, settings, toast, icon } from "./util.js";
+import { whoOpen, whoBack } from "./people.js";
 import { player, state, prefetch, closePopup, known, videoMenu } from "./core.js";
 const UA = navigator.userAgent;
 function isTV() {
@@ -107,6 +108,7 @@ function focusEl(el) {
 }
 function back() {
   var _a2, _b2, _c;
+  if (whoOpen()) return whoBack();
   if ((_a2 = $("#modal")) == null ? void 0 : _a2.classList.contains("show")) {
     const m = $("#modal");
     if (m.dismiss) m.dismiss();
@@ -293,6 +295,7 @@ function initTV() {
       if (back() === "exit") tvExit();
       return;
     }
+    if (whoOpen()) return;
     const byCode = { 415: "MediaPlay", 19: "MediaPause", 10252: "MediaPlayPause", 417: "MediaFastForward", 412: "MediaRewind" }[e.keyCode];
     const mk = byCode || k;
     const media = {

@@ -309,6 +309,8 @@ function setRepeat() {
   paint();
 }
 /** play these songs from song i (shuffled, or followed by a radio when the list runs out) */
+/** for people.js: the listener changes */
+export const pauseMusic = () => audio.pause();
 export function playList(songs, i = 0, { shuffle = false, from = "" } = {}) {
   songs = (songs || []).filter((s) => s && s.id);
   if (!songs.length) return;

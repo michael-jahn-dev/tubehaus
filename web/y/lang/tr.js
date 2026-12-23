@@ -931,4 +931,6 @@ export default {
  "유럽": "Avrupa",
  "아메리카": "Amerika",
  "영상이 자주 끊기면 바꿔 보세요. 고른 곳이 꽉 차면 다른 곳에서 받아요 (다음 영상부터)": "Videolar sık sık takılıyorsa değiştirin. Seçtiğiniz doluysa başka biri kullanılır (sonraki videodan itibaren)",
+ "누가 볼까요?": "Kim izliyor?",
+ "계정 추가": "Hesap ekle"
 };

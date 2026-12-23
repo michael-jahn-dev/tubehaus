@@ -931,4 +931,6 @@ export default {
  "유럽": "Europa",
  "아메리카": "Américas",
  "영상이 자주 끊기면 바꿔 보세요. 고른 곳이 꽉 차면 다른 곳에서 받아요 (다음 영상부터)": "Troque se os vídeos travarem com frequência. Se o escolhido estiver cheio, outro será usado (a partir do próximo vídeo)",
+ "누가 볼까요?": "Quem está assistindo?",
+ "계정 추가": "Adicionar conta"
 };
