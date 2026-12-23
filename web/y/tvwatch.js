@@ -124,6 +124,7 @@ export function scrubEnd(jump) {
   player.scrubT = null;
   player.hoverT = null;
   root().classList.remove("scrubbing");
+  player.q(".ytp-scrubimg").style.display = "none";     // the large preview: shown by its own style, over the video
   player.q(".ytp-tip").classList.remove("show");
   if (jump && t != null) player.seek(t);
   return true;
@@ -135,7 +136,9 @@ export const detailsOpen = () => !!D;
 
 const left = () => {
   const i = W.info, v = W.v, av = pickThumb(i.authorThumbnails, 176);
-  const subs = i.subCountText && i.subCountText !== "-" ? $t("구독자 {0}명", i.subCountText.replace(/subscribers?/i, "").trim()) : "";
+  // "92.8K subscribers", or already in the app's language ("92.800 Abonnenten")
+  const n = i.subCountText && i.subCountText !== "-" ? i.subCountText.trim() : "", word = $t("구독자 {0}명", "").trim();
+  const subs = !n || n.includes(word) ? n : $t("구독자 {0}명", n.replace(/subscribers?/i, "").trim());
   return `<h1 dir="auto">${esc(i.title)}</h1>
     <div class="m">${[i.liveNow ? $t("{0}명 시청 중", fmtCount(i.viewCount)) : fmtViews(i.viewCount), epoch(i.published) ? esc(ago(i.published)) : ""].filter(Boolean).join(" · ")}</div>
     <div class="w-owner"><a href="/channel/${esc(i.authorId)}" data-nav class="ch" data-l>${avatar(av, "md")}<span class="w-ch"><b dir="auto">${esc(i.author)}</b><span class="s">${esc(subs)}</span></span></a>
@@ -195,7 +198,9 @@ export function openDetails() {
     }
     const v = e.target.closest("[data-vote]");
     if (v) { vote(W.v, v.dataset.vote); return; }
-    if (e.target.closest("[data-save]")) saveDialog(W.v);
+    if (e.target.closest("[data-save]")) { saveDialog(W.v); return; }
+    const c = e.target.closest(".cm");             // the pointer of an LG remote
+    if (c && !e.target.closest("button")) openComment(c);
   });
 }
 export function closeDetails() {

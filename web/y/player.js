@@ -109,6 +109,12 @@ async function sponsorSegments(id) {
 }
 
 // The playback engine (785 KB) is loaded once, when a video is first opened. On the first screen a weak TV would freeze for seconds.
+// this TV failed to start a video above 1080p before (onError): remembered on the device
+const SOFT_H = 1080;
+const softStart = {
+  on: (() => { try { return localStorage.getItem("yt.softStart") === "1"; } catch { return false; } })(),
+  set() { this.on = true; try { localStorage.setItem("yt.softStart", "1"); } catch { } },
+};
 let shakaP = null;
 export function loadShaka() {
   if (window.shaka) return Promise.resolve();
@@ -321,7 +327,10 @@ export class Player {
       this.releaseNative();
       this.sp.configure("streaming.bufferingGoal", this.live ? 30 : +settings.buffer || (TV_DEVICE ? 20 : settings.dataSaver ? 30 : 120));
       // the cap applies from the first segment (so a TV does not start with 4K/8K and switch late)
-      this.sp.configure("abr.restrictions.maxHeight", this.live ? Infinity : this.capHeight());
+      // some TVs fail to start on 4K but take it once they play (softStart): 1080p first there, see raiseLater
+      clearTimeout(this.raiseT);
+      this.soft = TV_DEVICE && !this.live && this.capHeight() > SOFT_H && softStart.on;
+      this.sp.configure("abr.restrictions.maxHeight", this.live ? Infinity : this.soft ? SOFT_H : this.capHeight());
       if (TV_DEVICE) this.sp.configure({ streaming: { segmentPrefetchLimit: 2, bufferBehind: 10 } });
       // VOD: the server's own list (every quality, VP9 too); the companion's list (MP4 only, so up to 1080p
       // on many videos) only if that fails, e.g. on an older server
@@ -356,7 +365,7 @@ export class Player {
     this.startAudio();
     if (!native) {
       await this.rateTracks();
-      this.applyDefaultQuality();
+      if (this.soft) { this.applyDefaultQuality(SOFT_H); this.raiseLater(info); } else this.applyDefaultQuality();
     }
     this.dropWatch();
     this.setupCaptions();
@@ -554,9 +563,23 @@ export class Player {
     if (settings.quality !== "auto" && settings.quality !== "max") return +settings.quality;
     return Infinity;
   }
-  applyDefaultQuality() {
+  // after a soft start: the quality meant for this video, once it has played for a moment
+  raiseLater(info) {
+    if (this.noRaise === info.videoId) return;            // it failed on the way up before: it stays where it plays
+    const from = this.video.currentTime;
+    const look = () => {
+      if (this.info !== info || !this.soft) return;
+      const v = this.video;
+      if (v.paused || v.readyState < 3 || Math.abs(v.currentTime - from) < 2) { this.raiseT = setTimeout(look, 500); return; }
+      this.soft = false;
+      this.raisedId = info.videoId;
+      this.applyDefaultQuality();
+    };
+    this.raiseT = setTimeout(look, 1500);
+  }
+  applyDefaultQuality(max = Infinity) {
     // if the video has 60 fps, 60 fps comes first
-    let cap = this.capHeight();
+    let cap = Math.min(this.capHeight(), max);
     if (!this.live) this.restrict(cap);
     const hs = this.heights().filter((t) => Q(t) <= cap);
     if (!hs.length) { const all = this.heights(); if (all.length) this.setQuality(Q(all[all.length - 1])); return; }
@@ -1330,7 +1353,7 @@ export class Player {
     if (a === "loop") { v.loop = !v.loop; this.flash(v.loop ? $t("반복 재생 켜짐") : $t("반복 재생 꺼짐")); return this.openMenu("main"); }
     if (a === "stats") { this.statsOn = !this.statsOn; this.q(".ytp-stats").classList.toggle("show", this.statsOn); return this.closeMenu(); }
     if (a === "speed") { v.playbackRate = +val; this.flash(val + "x"); return this.closeMenu(); }
-    if (a === "quality") { this.setQuality(+val); this.rememberQuality(+val); return this.closeMenu(); }
+    if (a === "quality") { this.soft = false; this.setQuality(+val); this.rememberQuality(+val); return this.closeMenu(); }
     if (a === "cc") {
       const c = val === "" ? null : this.captionList()[+val];
       settings.captions = !!c;
@@ -1484,6 +1507,11 @@ export class Player {
       return this.showErr($t("로그인이 끝났어요"), $t("다시 로그인"), () => {
         toGate(`${location.origin}/watch?v=${this.info?.videoId}&t=${Math.floor(this.video.currentTime)}`);
       });
+    }
+    // the TV's decoder gave up (3014-3016): from now on videos start in 1080p here and go up once they play
+    if (TV_DEVICE && !this.live && this.info && d.code >= 3014 && d.code <= 3016) {
+      softStart.set();
+      if (this.raisedId === this.info.videoId) this.noRaise = this.raisedId;
     }
     // the video URL expired (403) or the connection dropped: reopen once at the same time
     // (a link that expires after an hour of playing may reopen again: the count starts over a minute after the last one)
