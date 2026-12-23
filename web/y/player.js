@@ -985,6 +985,7 @@ export class Player {
     if (tvSpeed) v.addEventListener("playing", () => { if (this.tvRate && this.tvRate !== 1 && v.mediaId) tvSpeed(v.mediaId, this.tvRate); });
     v.addEventListener("ratechange", () => {
       // held down for 2x, still loading or a late event for the rate the load set: not a speed to keep
+      if (tvSpeed) return;       // the video itself stays at 1 there (setRate)
       if (!this.info || !isPick(v.playbackRate, this.rate, { loading: this.rateLoading, held: this.root.classList.contains("held2x") })) return;
       this.rate = v.playbackRate;
       // for this video only; with "remember playback speed" it becomes the default speed too
