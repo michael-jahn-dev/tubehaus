@@ -28,6 +28,16 @@ async def main():
     await ende(); await k("Escape"); ok("Zurueck bricht ab",await p.locator(".ytp-end.show").count()==0 and "vid00000003" in p.url)
     await ende(); await k("Enter"); await p.wait_for_timeout(1500); ok("OK: naechstes","vid00000003" not in p.url,p.url)
     await k("ArrowDown"); await P("player.openMenu('main')"); await p.wait_for_timeout(300); await S("pmenu"); a0=await p.evaluate("(async()=>(await import('/y/util.js')).settings.autoplay)()"); await p.evaluate("document.querySelector('.ytp-menu [data-a=autoplay]').click()"); ok("Autoplay schaltet",a0!=await p.evaluate("(async()=>(await import('/y/util.js')).settings.autoplay)()")); await p.evaluate("document.querySelector('.ytp-menu [data-a=autoplay]').click()")
+    # Titel-Einstellungen: DeArrow und "Titel uebersetzen" gelten auch in der Leiste und den Details
+    async def brand(r): await r.fulfill(json={"vid00000003":{"titles":[{"title":"Titel von DeArrow","votes":3}],"thumbnails":[]}},headers={"Access-Control-Allow-Origin":"*"})
+    async def trans(r): await r.fulfill(json={"t":["Ein Test"]})
+    await c.route("**/api/branding/*",brand); await c.route("**/api/p/yt/tr*",trans)
+    SET=lambda k,v:p.evaluate("(async([k,v])=>{(await import('/y/util.js')).settings[k]=v})",[k,v]); T=lambda s:p.locator(s).inner_text()
+    was=await p.evaluate("(async()=>(await import('/y/util.js')).settings.dearrow)()")
+    for an in (True,False):
+        await SET("dearrow",an); await p.goto(O+"/watch?v=vid00000003"); await p.wait_for_timeout(3500); await k("ArrowDown"); await p.wait_for_timeout(900); t=await T(".tvb-t"); ok("DeArrow "+("an" if an else "aus")+": Leiste",(t=="Titel von DeArrow")==an,t); await k("ArrowDown"); await p.wait_for_timeout(900); t=await T("#tvd h1"); ok("DeArrow "+("an" if an else "aus")+": Details",(t=="Titel von DeArrow")==an,t)
+    await k("Escape"); await SET("trTitles",True); await P("(player.info.title='Это тест',player.setIcons())"); await k("ArrowUp"); await p.wait_for_timeout(1500); t=await T(".tvb-t"); ok("Titel uebersetzen an",t=="Ein Test",t); await SET("trTitles",False); await p.wait_for_timeout(500); t=await T(".tvb-t"); ok("Titel uebersetzen aus: Original",t=="Это тест",t)
+    await SET("dearrow",was); await c.unroute("**/api/branding/*"); await c.unroute("**/api/p/yt/tr*")
     # Autoplay in einer Playlist: aus heisst aus
     for an in (False,True):
         await p.goto(O+"/watch?v=vid00000003&list=WL&index=4"); await p.wait_for_timeout(3500); await P("player.openMenu('main')"); await p.wait_for_timeout(300)

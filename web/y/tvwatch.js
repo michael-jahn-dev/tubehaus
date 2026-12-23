@@ -79,7 +79,7 @@ function paint() {
   by("cc").classList.toggle("on", !!player.capTrack);
   if (bar.contains(held) && !held.offsetParent) by("play").focus({ preventScroll: true });
   if (i) {
-    set(root().querySelector(".tvb-t"), esc(i.title || ""));
+    set(root().querySelector(".tvb-t"), titleHtml(i));
     set(root().querySelector(".tvb-by"), [esc(i.author || ""), i.liveNow ? "" : fmtViews(i.viewCount), epoch(i.published) && !i.liveNow ? esc(ago(i.published)) : ""].filter(Boolean).join(" · "));
   }
   if (D) $$("[data-vote]", D.el).forEach((b) => { b.classList.toggle("on", b.dataset.vote === W.vote); b.setAttribute("aria-pressed", b.dataset.vote === W.vote); });
@@ -135,12 +135,14 @@ export function scrubEnd(jump) {
 let D = null;                  // { el, tab, id, side }: side is where the focus last was on the left
 export const detailsOpen = () => !!D;
 
+/** a new element for every title: DeArrow and "Translate titles" (Settings) look at those, as at the ordinary page's heading */
+const titleHtml = (i) => `<span data-da-vid="${esc(i.videoId || W.id || "")}">${esc(i.title || "")}</span>`;
 const left = () => {
   const i = W.info, v = W.v, av = pickThumb(i.authorThumbnails, 176);
   // "92.8K subscribers", or already in the app's language ("92.800 Abonnenten")
   const n = i.subCountText && i.subCountText !== "-" ? i.subCountText.trim() : "", word = $t("구독자 {0}명", "").trim();
   const subs = !n || n.includes(word) ? n : $t("구독자 {0}명", n.replace(/subscribers?/i, "").trim());
-  return `<h1 dir="auto">${esc(i.title)}</h1>
+  return `<h1 dir="auto">${titleHtml(i)}</h1>
     <div class="m">${[i.liveNow ? $t("{0}명 시청 중", fmtCount(i.viewCount)) : fmtViews(i.viewCount), epoch(i.published) ? esc(ago(i.published)) : ""].filter(Boolean).join(" · ")}</div>
     <div class="w-owner"><a href="/channel/${esc(i.authorId)}" data-nav class="ch" data-l>${avatar(av, "md")}<span class="w-ch"><b dir="auto">${esc(i.author)}</b><span class="s">${esc(subs)}</span></span></a>
       ${subBtn(i.authorId, i.author, av)}
