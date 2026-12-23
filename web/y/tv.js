@@ -74,7 +74,11 @@ function move(dir, from) {
   }
   const a = rectOf(cur), ac = mid(a);
   let best = null, bestScore = Infinity;
-  for (const el of list) {
+  // up and down stay in the rail at the side while it goes on that way: who is watching (people.js) sits at its foot,
+  // further off than the videos next to it
+  const rail = (dir === "up" || dir === "down") && cur.closest("#mguide");
+  const inRail = rail ? list.filter((el) => rail.contains(el) && (dir === "down" ? rectOf(el).top >= a.bottom - 8 : rectOf(el).bottom <= a.top + 8)) : [];
+  for (const el of inRail.length ? inRail : list) {
     if (el === cur) continue;
     const b = rectOf(el), bc = mid(b);
     let along, across;
