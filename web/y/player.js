@@ -109,6 +109,15 @@ async function sponsorSegments(id) {
 }
 
 // The playback engine (785 KB) is loaded once, when a video is first opened. On the first screen a weak TV would freeze for seconds.
+// an LG TV app asks the TV itself for another speed (setRate): the answer of its media service, null elsewhere
+const tvSpeed = /Web0S|webOS/i.test(navigator.userAgent) && window.PalmServiceBridge ? (mediaId, playRate) => new Promise((ok) => {
+  const t = setTimeout(() => ok({ errorText: "timeout" }), 3000);
+  try {
+    const b = tvSpeed.bridge = new window.PalmServiceBridge();
+    b.onservicecallback = (m) => { clearTimeout(t); try { ok(JSON.parse(m)); } catch { ok({ errorText: String(m) }); } };
+    b.call("luna://com.webos.media/setPlayRate", JSON.stringify({ mediaId, playRate, audioOutput: true }));
+  } catch (e) { clearTimeout(t); ok({ errorText: e.message }); }
+}) : null;
 let shakaP = null;
 export function loadShaka() {
   if (window.shaka) return Promise.resolve();
@@ -352,7 +361,9 @@ export class Player {
     try { pick = readPick(sessionStorage.getItem("yt.speed")); } catch { }
     this.rate = startRate(info.videoId, settings.speed, pick);
     this.rateLoading = false;
-    this.video.defaultPlaybackRate = this.video.playbackRate = this.rate;
+    this.tvRate = null;
+    if (tvSpeed) { if (this.rate !== 1) this.setRate(this.rate, true); }
+    else this.video.defaultPlaybackRate = this.video.playbackRate = this.rate;
     this.startAudio();
     if (!native) {
       await this.rateTracks();
@@ -970,6 +981,8 @@ export class Player {
       if (!v.muted && this.autoMuted) { this.autoMuted = false; this.root.classList.remove("automuted"); }
       this.setIcons();
     });
+    // the TV may go back to normal speed after a pause, a seek or a new stream
+    if (tvSpeed) v.addEventListener("playing", () => { if (this.tvRate && this.tvRate !== 1 && v.mediaId) tvSpeed(v.mediaId, this.tvRate); });
     v.addEventListener("ratechange", () => {
       // held down for 2x, still loading or a late event for the rate the load set: not a speed to keep
       if (!this.info || !isPick(v.playbackRate, this.rate, { loading: this.rateLoading, held: this.root.classList.contains("held2x") })) return;
@@ -1288,7 +1301,7 @@ export class Player {
       return [
         tog("ambient", "ambient", $t("앰비언트 모드"), settings.ambient),
         caps.length ? row("go:cc", "cc", `${$t("자막 ({0})", caps.length)}`, this.capTrack ? esc(this.capTrack.label) : $t("사용 안함")) : "",
-        row("go:speed", "speed", $t("재생 속도"), v.playbackRate === 1 ? $t("표준") : v.playbackRate + ""),
+        row("go:speed", "speed", $t("재생 속도"), this.speed === 1 ? $t("표준") : this.speed + ""),
         this.native || (this.live && !this.tracks().length) ? "" : row("go:quality", "tune", $t("화질"), this.qLabel(t)),
         auds.length > 1 ? row("go:audio", "audio", $t("오디오 트랙"), esc(this.curAudio()?.label || "")) : "",
         row("go:sleep", "timer", $t("수면 타이머"), sleepTxt),
@@ -1299,7 +1312,7 @@ export class Player {
     if (page === "speed") {
       return head($t("재생 속도")) +
         `<div class="spd"><span class="spdv">${v.playbackRate.toFixed(2)}x</span><input type="range" min="0.25" max="4" step="0.05" value="${v.playbackRate}"></div>` +
-        SPEEDS.map((s) => opt("speed", s, s === 1 ? $t("표준") : s, Math.abs(v.playbackRate - s) < 0.001)).join("");
+        SPEEDS.map((s) => opt("speed", s, s === 1 ? $t("표준") : s, Math.abs(this.speed - s) < 0.001)).join("");
     }
     if (page === "quality") {
       const t = this.curTrack();
@@ -1333,7 +1346,7 @@ export class Player {
     if (a === "ambient") { settings.ambient = !settings.ambient; this.on.ambient?.(); return this.openMenu("main"); }
     if (a === "loop") { v.loop = !v.loop; this.flash(v.loop ? $t("반복 재생 켜짐") : $t("반복 재생 꺼짐")); return this.openMenu("main"); }
     if (a === "stats") { this.statsOn = !this.statsOn; this.q(".ytp-stats").classList.toggle("show", this.statsOn); return this.closeMenu(); }
-    if (a === "speed") { v.playbackRate = +val; this.flash(val + "x"); return this.closeMenu(); }
+    if (a === "speed") { this.setRate(+val); this.flash(val + "x"); return this.closeMenu(); }
     if (a === "quality") { this.setQuality(+val); this.rememberQuality(+val); return this.closeMenu(); }
     if (a === "cc") {
       const c = val === "" ? null : this.captionList()[+val];
@@ -1412,6 +1425,34 @@ export class Player {
   /** which language picked last applies: Shorts keep their own (#465), regular videos theirs */
   audioPref() { return this.mode === "shorts" ? "shortsAudioLang" : "audioLang"; }
   /** on load: the language picked last time if this video has it, else the original */
+  /** the speed the video plays at (an LG TV has it from the system, see setRate) */
+  get speed() { return this.tvRate ?? this.video.playbackRate; }
+  // webOS ignores the video's own playbackRate or turns the sound off with it; its media service speeds up picture
+  // and sound together. The service knows the video by its mediaId, there a moment after the video starts
+  setRate(r, quiet = false) {
+    const v = this.video;
+    if (!tvSpeed || this.native && !v.mediaId) { v.playbackRate = r; return; }
+    const info = this.info, was = this.tvRate, n = this.rateN = (this.rateN || 0) + 1;
+    this.tvRate = r;
+    let tries = 0;
+    const go = async () => {
+      if (n !== this.rateN || this.info !== info) return;
+      const res = v.mediaId ? await tvSpeed(v.mediaId, r) : { errorText: "no mediaId" };
+      if (n !== this.rateN || this.info !== info) return;
+      if (res.returnValue) { if (!quiet) this.ratePicked(r); return; }
+      if (++tries < (v.mediaId ? 4 : 20)) { setTimeout(go, 500); return; }
+      console.warn("setPlayRate", res);
+      this.tvRate = was;
+      if (!quiet) toast(`${$t("이 TV에서는 재생 속도를 바꿀 수 없어요")} (${res.errorCode ?? ""} ${res.errorText || "?"})`, null, null, 8000);
+    };
+    go();
+  }
+  // picked by the viewer: kept for this video in this tab, or for all (Settings)
+  ratePicked(r) {
+    this.rate = r;
+    try { sessionStorage.setItem("yt.speed", JSON.stringify({ id: this.info.videoId, r })); } catch { }
+    if (settings.rememberSpeed) settings.speed = r;
+  }
   startAudio() {
     const opts = this.audioOpts();
     if (opts.length < 2) return;
@@ -1603,7 +1644,7 @@ export class Player {
       [$t("트랙 비트레이트"), `${Math.round((t.bandwidth || 0) / 1000).toLocaleString()} Kbps`],
       [$t("버퍼 상태"), `${buf.toFixed(2)} s`],
       this.live ? [$t("실시간 지연"), `${(this.range()[1] - v.currentTime).toFixed(1)} s`] : null,
-      [$t("재생 속도"), v.playbackRate + "x"],
+      [$t("재생 속도"), this.speed + "x"],
       [$t("모드"), this.live ? $t("HLS 실시간") : "DASH"],
     ].filter(Boolean);
     this.q(".ytp-stats").innerHTML = `<button class="x">${icon("close")}</button>` + rows.map(([k, x]) => `<div><b>${k}</b><span>${esc(x)}</span></div>`).join("");

@@ -902,5 +902,6 @@ export default {
  "자세히": "Chi tiết",
  "속도": "Tốc độ",
  "설명 · 댓글 · 채널": "Mô tả, bình luận và kênh",
- "설명이 없어요": "Không có mô tả"
+ "설명이 없어요": "Không có mô tả",
+ "이 TV에서는 재생 속도를 바꿀 수 없어요": "TV này không thể thay đổi tốc độ phát"
 };
