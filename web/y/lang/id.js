@@ -902,6 +902,5 @@ export default {
  "자세히": "Detail",
  "속도": "Kecepatan",
  "설명 · 댓글 · 채널": "Deskripsi, komentar, dan channel",
- "설명이 없어요": "Tidak ada deskripsi",
- "이 TV에서는 재생 속도를 바꿀 수 없어요": "TV ini tidak dapat mengubah kecepatan pemutaran"
+ "설명이 없어요": "Tidak ada deskripsi"
 };

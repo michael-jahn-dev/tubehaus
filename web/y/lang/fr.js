@@ -902,6 +902,5 @@ export default {
  "자세히": "Détails",
  "속도": "Vitesse",
  "설명 · 댓글 · 채널": "Description, commentaires et chaîne",
- "설명이 없어요": "Aucune description",
- "이 TV에서는 재생 속도를 바꿀 수 없어요": "Cette TV ne peut pas changer la vitesse de lecture"
+ "설명이 없어요": "Aucune description"
 };

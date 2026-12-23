@@ -151,7 +151,7 @@ export function initPeople({ stop, pause }) {
   pauseAll = pause;
   modeReady.then(() => {
     const many = PEOPLE.length > 1;
-    if (!ME) return closeWho();
+    if (!ME) { if (onTV()) import("./tvhome.js").then((m) => m.railMenu()); return closeWho(); }
     if (handOver(ME)) { leaving.on = true; return location.reload(); }   // someone else signed in: their searches, queue and so on
     addEventListener("storage", (e) => { if (e.key === WHO && e.newValue && e.newValue !== ME) { leaving.on = true; location.reload(); } });
     const a = $("#acct span");
@@ -164,13 +164,9 @@ export function initPeople({ stop, pause }) {
     session.set(ASKED, "1");
     if (must || (many && onTV() && !asked && location.pathname !== "/watch")) openWho({ cancel: must === "2" });
     else closeWho();
-    if (!many || !onTV()) return;
-    const me = document.createElement("button");
-    me.className = "me";
-    me.innerHTML = face(ME) + `<span dir="auto">${esc(ME)}</span>`;
-    me.setAttribute("aria-label", $t("누가 볼까요?") + " " + ME);
-    me.onclick = () => openWho();
-    $("#mguide").append(me);
+    if (!onTV()) return;
+    import("./tvhome.js").then((m) => m.railPerson(face(ME), ME));
+    if (!many) return;
     // away for long: hidden (another app, the home screen), or the whole TV asleep (no beat came through)
     let beat = Date.now(), hidden = 0;
     const back = () => {

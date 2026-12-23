@@ -902,6 +902,5 @@ export default {
  "자세히": "Ayrıntılar",
  "속도": "Hız",
  "설명 · 댓글 · 채널": "Açıklama, yorumlar ve kanal",
- "설명이 없어요": "Açıklama yok",
- "이 TV에서는 재생 속도를 바꿀 수 없어요": "Bu TV oynatma hızını değiştiremiyor"
+ "설명이 없어요": "Açıklama yok"
 };

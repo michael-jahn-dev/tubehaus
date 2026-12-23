@@ -3,6 +3,7 @@
 // related videos to go through. Only the arrows, OK and Back are needed. tv.js hands every key on the watch page here.
 import { $t, LOCALE } from "./i18n.js";
 import { $, $$, esc, icon, settings, fmtTime, fmtViews, fmtCount, ago, epoch, pickThumb, safeHtml, linkify, parseT } from "./util.js";
+import { NO_SPEED } from "./player.js";
 import { player, avatar, subBtn, saveDialog, fillProgress } from "./core.js";
 import { W, vote, fillOwner, renderComments, relatedCards } from "./watch.js";
 
@@ -71,7 +72,7 @@ function paint() {
   show("next", player.next);
   show("cc", i && player.captionList().length);
   show("quality", i && !player.native && player.tracks().length);
-  show("speed", !player.live);
+  show("speed", !player.live && !NO_SPEED);
   const voted = root().classList.contains("vote");
   show("like", voted);
   by("like").classList.toggle("on", W.vote === "likes");

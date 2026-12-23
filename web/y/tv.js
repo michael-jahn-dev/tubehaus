@@ -2,7 +2,8 @@
 // Arrows = move to the nearest item (spatial navigation), OK = click, Back = previous screen.
 // On the watch page the player fills the screen: left/right = 10 s, OK = play/pause, down = into the control bar.
 import { $t } from "./i18n.js";
-import { $, $$, settings, toast, icon } from "./util.js";
+import { $, $$, settings, toast, icon, local } from "./util.js";
+import { initTvHome, toRail, fromRail, searchOpen, closeSearch } from "./tvhome.js";
 import { whoOpen, whoBack } from "./people.js";
 import { initTvWatch, watchKey, inTvBar, hideBar, scrubEnd, detailsOpen, closeDetails } from "./tvwatch.js";
 import { player, state, prefetch, closePopup, known, videoMenu } from "./core.js";
@@ -47,59 +48,66 @@ function scope() {
   if (pm) return pm;
   return document;
 }
-function candidates() {
+// everything the arrows could reach; whether it can really be seen is asked later, only of the ones that would be
+// chosen (visible() is the expensive part, and a long list has hundreds)
+function reachable() {
   const root = scope();
   return $$(FOCUSABLE, root).filter((el) => {
-    if (!visible(el)) return false;
-    if (root === document && el.closest("#guide, #modal, #popup")) return false;
+    if (root === document && el.closest("#guide, #modal, #popup, #mast, .ytp")) return false;   // the player has its own keys
     // one stop per card, on the thumbnail (stopping on title and channel links too means far too many presses)
     const card = el.closest(".card");
-    if (card && !card.classList.contains("chan") && !el.matches(".th")) return false;
-    // buttons inside the player are handled by the player (only an open menu is walked here)
-    if (el.closest(".ytp") && root === document) return false;
-    return true;
+    return !card || card.classList.contains("chan") || el.matches(".th");
   });
 }
+const candidates = () => reachable().filter(visible);
 const mid = (r) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
-function move(dir, from) {
-  const list = candidates();
-  if (!list.length) return false;
+function move(dir, from, repeat = false) {
+  const list = reachable();
   // "from": the element the key was pressed in (text box, drop-down), so the search starts there
-  let cur = from || document.activeElement;
+  const cur = from || document.activeElement;
   if (!cur || cur === document.body || !list.includes(cur)) {
-    const inView = (el) => { const r = rectOf(el); return r.top >= 0 && r.bottom <= innerHeight; };
-    // nothing focused yet: start in the page itself (settings, lists), not on the header's search box
-    const first = list.find((el) => el.closest("#page") && inView(el)) || list.find(inView) || list[0];
+    const inView = (el) => { const r = rectOf(el); return r.top >= 0 && r.bottom <= innerHeight && visible(el); };
+    // nothing focused yet: start in the page itself (settings, lists), not on the rail
+    const first = list.find((el) => el.closest("#page") && inView(el)) || list.find(inView) || list.find(visible);
+    if (!first) return false;
     focusEl(first);
     return true;
   }
+  // the rail at the side is a place of its own: up and down stay in it, right goes back into the page
+  const rail = $("#mguide"), inside = rail.contains(cur), side = document.documentElement.dir === "rtl" ? ["right", "left"] : ["left", "right"];
+  if (inside && dir === side[0]) return true;
+  if (inside && dir === side[1] && fromRail()) return true;
   const a = rectOf(cur), ac = mid(a);
-  let best = null, bestScore = Infinity;
-  // up and down stay in the rail at the side while it goes on that way: who is watching (people.js) sits at its foot,
-  // further off than the videos next to it
-  const rail = (dir === "up" || dir === "down") && cur.closest("#mguide");
-  const inRail = rail ? list.filter((el) => rail.contains(el) && (dir === "down" ? rectOf(el).top >= a.bottom - 8 : rectOf(el).bottom <= a.top + 8)) : [];
-  for (const el of inRail.length ? inRail : list) {
-    if (el === cur) continue;
+  // in a grid, left and right mean the same row
+  const row = (dir === "left" || dir === "right") && cur.closest(".card, .chips");
+  const found = [];
+  for (const el of list) {
+    if (el === cur || rail.contains(el) !== (inside && dir !== side[1])) continue;
     const b = rectOf(el), bc = mid(b);
+    if (!b.width || !b.height) continue;
+    if (row && (b.bottom <= a.top + 4 || b.top >= a.bottom - 4)) continue;
     let along, across;
     if (dir === "right") { if (b.left < a.right - 8) continue; along = b.left - a.right; across = Math.abs(bc.y - ac.y); }
     else if (dir === "left") { if (b.right > a.left + 8) continue; along = a.left - b.right; across = Math.abs(bc.y - ac.y); }
     else if (dir === "down") { if (b.top < a.bottom - 8) continue; along = b.top - a.bottom; across = Math.abs(bc.x - ac.x); }
     else { if (b.bottom > a.top + 8) continue; along = a.top - b.bottom; across = Math.abs(bc.x - ac.x); }
+    // out of the rail: the first thing beside it that is on the screen
+    if (inside && dir === side[1] && (b.top < 0 || b.bottom > innerHeight)) continue;
     // strongly prefer items in the same row / column
-    const score = Math.max(0, along) + across * (dir === "left" || dir === "right" ? 3 : 1.2);
-    if (score < bestScore) { bestScore = score; best = el; }
+    found.push([Math.max(0, along) + across * (dir === "left" || dir === "right" ? 3 : 1.2), el]);
   }
-  if (!best) return false;
-  focusEl(best);
-  return true;
+  found.sort((x, y) => x[0] - y[0]);
+  const best = found.find(([, el]) => visible(el))?.[1];
+  if (best) { focusEl(best, repeat); return true; }
+  if (dir === side[0] && !inside && scope() === document && state.route !== "watch") { toRail(); return true; }
+  return false;
 }
-function focusEl(el) {
+function focusEl(el, repeat = false) {
   el.focus({ preventScroll: true });
   const r = rectOf(el);
   // scroll it to about the middle (so the header does not cover it)
-  if (r.top < 80 || r.bottom > innerHeight - 40) boxOf(el).scrollIntoView({ block: "center", inline: "nearest", behavior: "smooth" });
+  // (held down it jumps: an animation started anew at every step only stutters)
+  if (r.top < 80 || r.bottom > innerHeight - 40 || r.left < 0 || r.right > innerWidth) boxOf(el).scrollIntoView({ block: "center", inline: "nearest", behavior: repeat ? "auto" : "smooth" });
   const id = el.closest("[data-vid]")?.dataset.vid;
   if (id) prefetch(id);
 }
@@ -107,6 +115,7 @@ function focusEl(el) {
 // close the top layer first; with nothing left to close go back. On the first screen return "exit" (the TV app quits)
 function back() {
   if (whoOpen()) return whoBack();
+  if (searchOpen()) { closeSearch(); return "ok"; }
   if ($("#modal")?.classList.contains("show")) { const m = $("#modal"); if (m.dismiss) m.dismiss(); else { m.className = ""; m.innerHTML = ""; } return "ok"; }
   if ($("#popup")?.classList.contains("show")) { closePopup(true); return "ok"; }
   if (detailsOpen()) { closeDetails(); return "ok"; }
@@ -193,6 +202,7 @@ export function initTV() {
   player.root.setAttribute("tabindex", "0");
   player.root.insertAdjacentHTML("beforeend", `<div class="ytp-tvhint">${$t("↑ 설정 · ↓ 버튼 · ←/→ 10초 · 확인 재생/정지")}</div>`);
   initTvWatch();
+  initTvHome();
   // make the items of the player's settings menu reachable by remote whenever it opens or changes
   new MutationObserver(tvifyMenu).observe(player.root.querySelector(".ytp-menu"), { childList: true, attributes: true, attributeFilter: ["class"] });
   // TVs default to the dark theme (once; after that the setting wins)
@@ -242,6 +252,7 @@ export function initTV() {
     const arrows = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
     if (field && (typing || field.matches("select, input[type=range]"))) {
       // text box, drop-down, slider: left/right stay with the field (caret, value); up/down walk on from this very field
+      if (searchOpen()) return;          // the box walks through its suggestions itself (main.js)
       if (k === "ArrowDown" || k === "ArrowUp") { e.preventDefault(); e.stopImmediatePropagation(); move(arrows[k], field); }
       return;
     }
@@ -294,7 +305,7 @@ export function initTV() {
     }
     if (arrows[k]) {
       e.preventDefault(); e.stopImmediatePropagation();
-      if (!move(arrows[k]) && k === "ArrowUp") { scrollTo({ top: 0, behavior: "smooth" }); }
+      if (!move(arrows[k], null, e.repeat) && k === "ArrowUp") { scrollTo({ top: 0, behavior: "smooth" }); }
       return;
     }
     if (isConfirm && holdOpened) {
@@ -344,10 +355,10 @@ export function initTV() {
     setTimeout(() => {
       if (state.route === "watch") { player.root.focus({ preventScroll: true }); return; }
       if (state.route === "shorts") { player.root.focus({ preventScroll: true }); return; }
-      const list = candidates();
-      const first = list.find((el) => el.closest(".card")) || (state.route === "settings" ? list.find((el) => el.closest("#page")) : null);
-      if (first && (!document.activeElement || document.activeElement === document.body)) focusEl(first);
     }, 350);
   });
+  // the keys, said once on this TV
+  if (local.get("tvKeys", false)) return;
+  local.set("tvKeys", true);
   toast($t("TV 모드: 방향키로 이동 · 확인으로 선택 · 뒤로로 돌아가기"), null, null, 5000);
 }

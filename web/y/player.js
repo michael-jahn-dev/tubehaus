@@ -109,33 +109,8 @@ async function sponsorSegments(id) {
 }
 
 // The playback engine (785 KB) is loaded once, when a video is first opened. On the first screen a weak TV would freeze for seconds.
-// an LG TV app asks the TV's media service (setRate): its answer, never a rejection
-const LUNA = /Web0S|webOS/i.test(navigator.userAgent) && !!window.PalmServiceBridge;
-const bridges = new Set();       // held until they answer: one that is collected before never does
-const luna = (method, args) => new Promise((ok) => {
-  let b = null;
-  const done = (r) => { clearTimeout(t); bridges.delete(b); ok(r); };
-  const t = setTimeout(() => done({ errorText: method + ": timeout" }), 3000);
-  try {
-    bridges.add(b = new window.PalmServiceBridge());
-    b.onservicecallback = (m) => { let r; try { r = JSON.parse(m); } catch { r = { errorText: String(m) }; } done(r); };
-    b.call("luna://com.webos.media/" + method, JSON.stringify(args));
-  } catch (e) { done({ errorText: e.message }); }
-});
-// the video's id at the service: from the video itself, else (webOS 25 keeps it back for these streams) the
-// running one of this app in the service's list
-async function mediaId(v) {
-  if (v.mediaId) return { id: v.mediaId };
-  const r = await luna("getActivePipelines", {}), all = [];
-  const walk = (x) => { if (!x || typeof x !== "object") return; const id = x.mediaId || x.id; if (typeof id === "string" && id) all.push({ id, app: String(x.appId || "") }); Object.values(x).forEach(walk); };
-  walk(r);
-  const it = all.find((x) => /tubehaus/i.test(x.app)) || (all.length === 1 ? all[0] : null);
-  return it || { errorCode: r.errorCode, errorText: r.errorText || `no mediaId, ${all.length} pipelines` };
-}
-const tvSpeed = LUNA ? async (v, playRate) => {
-  const m = await mediaId(v);
-  return m.id ? luna("setPlayRate", { mediaId: m.id, playRate, audioOutput: true }) : m;
-} : null;
+// webOS plays these streams at normal speed only: it ignores playbackRate, and its media service refuses apps
+export const NO_SPEED = /Web0S|webOS/i.test(navigator.userAgent);
 let shakaP = null;
 export function loadShaka() {
   if (window.shaka) return Promise.resolve();
@@ -377,11 +352,9 @@ export class Player {
     // (storage that can't be read, blocked or turned off, just has no pick)
     let pick = null;
     try { pick = readPick(sessionStorage.getItem("yt.speed")); } catch { }
-    this.rate = startRate(info.videoId, settings.speed, pick);
+    this.rate = NO_SPEED ? 1 : startRate(info.videoId, settings.speed, pick);
     this.rateLoading = false;
-    this.tvRate = null;
-    if (tvSpeed) { if (this.rate !== 1) this.setRate(this.rate, true); }
-    else this.video.defaultPlaybackRate = this.video.playbackRate = this.rate;
+    this.video.defaultPlaybackRate = this.video.playbackRate = this.rate;
     this.startAudio();
     if (!native) {
       await this.rateTracks();
@@ -999,11 +972,8 @@ export class Player {
       if (!v.muted && this.autoMuted) { this.autoMuted = false; this.root.classList.remove("automuted"); }
       this.setIcons();
     });
-    // the TV may go back to normal speed after a pause, a seek or a new stream
-    if (tvSpeed) v.addEventListener("playing", () => { if (this.tvRate && this.tvRate !== 1) tvSpeed(v, this.tvRate); });
     v.addEventListener("ratechange", () => {
       // held down for 2x, still loading or a late event for the rate the load set: not a speed to keep
-      if (tvSpeed) return;       // the video itself stays at 1 there (setRate)
       if (!this.info || !isPick(v.playbackRate, this.rate, { loading: this.rateLoading, held: this.root.classList.contains("held2x") })) return;
       this.rate = v.playbackRate;
       // for this video only; with "remember playback speed" it becomes the default speed too
@@ -1320,7 +1290,7 @@ export class Player {
       return [
         tog("ambient", "ambient", $t("앰비언트 모드"), settings.ambient),
         caps.length ? row("go:cc", "cc", `${$t("자막 ({0})", caps.length)}`, this.capTrack ? esc(this.capTrack.label) : $t("사용 안함")) : "",
-        row("go:speed", "speed", $t("재생 속도"), this.speed === 1 ? $t("표준") : this.speed + ""),
+        NO_SPEED ? "" : row("go:speed", "speed", $t("재생 속도"), v.playbackRate === 1 ? $t("표준") : v.playbackRate + ""),
         this.native || (this.live && !this.tracks().length) ? "" : row("go:quality", "tune", $t("화질"), this.qLabel(t)),
         auds.length > 1 ? row("go:audio", "audio", $t("오디오 트랙"), esc(this.curAudio()?.label || "")) : "",
         row("go:sleep", "timer", $t("수면 타이머"), sleepTxt),
@@ -1331,7 +1301,7 @@ export class Player {
     if (page === "speed") {
       return head($t("재생 속도")) +
         `<div class="spd"><span class="spdv">${v.playbackRate.toFixed(2)}x</span><input type="range" min="0.25" max="4" step="0.05" value="${v.playbackRate}"></div>` +
-        SPEEDS.map((s) => opt("speed", s, s === 1 ? $t("표준") : s, Math.abs(this.speed - s) < 0.001)).join("");
+        SPEEDS.map((s) => opt("speed", s, s === 1 ? $t("표준") : s, Math.abs(v.playbackRate - s) < 0.001)).join("");
     }
     if (page === "quality") {
       const t = this.curTrack();
@@ -1365,7 +1335,7 @@ export class Player {
     if (a === "ambient") { settings.ambient = !settings.ambient; this.on.ambient?.(); return this.openMenu("main"); }
     if (a === "loop") { v.loop = !v.loop; this.flash(v.loop ? $t("반복 재생 켜짐") : $t("반복 재생 꺼짐")); return this.openMenu("main"); }
     if (a === "stats") { this.statsOn = !this.statsOn; this.q(".ytp-stats").classList.toggle("show", this.statsOn); return this.closeMenu(); }
-    if (a === "speed") { this.setRate(+val); this.flash(val + "x"); return this.closeMenu(); }
+    if (a === "speed") { v.playbackRate = +val; this.flash(val + "x"); return this.closeMenu(); }
     if (a === "quality") { this.setQuality(+val); this.rememberQuality(+val); return this.closeMenu(); }
     if (a === "cc") {
       const c = val === "" ? null : this.captionList()[+val];
@@ -1444,34 +1414,6 @@ export class Player {
   /** which language picked last applies: Shorts keep their own (#465), regular videos theirs */
   audioPref() { return this.mode === "shorts" ? "shortsAudioLang" : "audioLang"; }
   /** on load: the language picked last time if this video has it, else the original */
-  /** the speed the video plays at (an LG TV has it from the system, see setRate) */
-  get speed() { return this.tvRate ?? this.video.playbackRate; }
-  // webOS ignores the video's own playbackRate or turns the sound off with it; its media service speeds up picture
-  // and sound together. The service knows the video by its mediaId, there a moment after the video starts
-  setRate(r, quiet = false) {
-    const v = this.video;
-    if (!tvSpeed) { v.playbackRate = r; return; }
-    const info = this.info, was = this.tvRate, n = this.rateN = (this.rateN || 0) + 1;
-    this.tvRate = r;
-    let tries = 0;
-    const go = async () => {
-      if (n !== this.rateN || this.info !== info) return;
-      const res = await tvSpeed(v, r);
-      if (n !== this.rateN || this.info !== info) return;
-      if (res.returnValue) { if (!quiet) this.ratePicked(r); return; }
-      if (++tries < (quiet ? 12 : 4)) { setTimeout(go, 500); return; }
-      console.warn("setPlayRate", res);
-      this.tvRate = was;
-      if (!quiet) toast(`${$t("이 TV에서는 재생 속도를 바꿀 수 없어요")} (${res.errorCode ?? ""} ${res.errorText || "?"})`, null, null, 8000);
-    };
-    go();
-  }
-  // picked by the viewer: kept for this video in this tab, or for all (Settings)
-  ratePicked(r) {
-    this.rate = r;
-    try { sessionStorage.setItem("yt.speed", JSON.stringify({ id: this.info.videoId, r })); } catch { }
-    if (settings.rememberSpeed) settings.speed = r;
-  }
   startAudio() {
     const opts = this.audioOpts();
     if (opts.length < 2) return;
@@ -1663,7 +1605,7 @@ export class Player {
       [$t("트랙 비트레이트"), `${Math.round((t.bandwidth || 0) / 1000).toLocaleString()} Kbps`],
       [$t("버퍼 상태"), `${buf.toFixed(2)} s`],
       this.live ? [$t("실시간 지연"), `${(this.range()[1] - v.currentTime).toFixed(1)} s`] : null,
-      [$t("재생 속도"), this.speed + "x"],
+      [$t("재생 속도"), v.playbackRate + "x"],
       [$t("모드"), this.live ? $t("HLS 실시간") : "DASH"],
     ].filter(Boolean);
     this.q(".ytp-stats").innerHTML = `<button class="x">${icon("close")}</button>` + rows.map(([k, x]) => `<div><b>${k}</b><span>${esc(x)}</span></div>`).join("");
