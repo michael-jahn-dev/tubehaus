@@ -2265,3 +2265,8 @@ html.tv :is(#popup .mi, .chip:not(.on), .pill):hover:not(:focus) { background: v
 /* seeking with the remote: the small picture over the mark is enough, the large one is a blur on a TV */
 html.tv .ytp:not(.shorts) .ytp-scrubimg { display: none !important; }
 html.tv .ytp:not(.shorts) .ytp-tipimg { zoom: 2; border-width: 1px; }
+/* switches in the player's menu: teal is on, and they show on the white focus too */
+html.tv .ytp-menu .tg { background: rgba(255,255,255,.28); }
+html.tv .ytp-menu .tg.on { background: #14b8a6; }
+html.tv .ytp-menu [data-a]:focus .tg { background: #8b919e; }
+html.tv .ytp-menu [data-a]:focus .tg.on { background: #0d9488; }
