@@ -132,9 +132,11 @@ export const settings = new Proxy({ ...DEFAULTS, ...SET }, {
     return true;
   },
 });
+// on: this page is on its way to another account (people.js) and must save nothing more, here or on the server
+export const leaving = { on: false };
 export const local = {
   get(k, d) { try { const v = localStorage.getItem("yt." + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem("yt." + k, JSON.stringify(v)); } catch { } },
+  set(k, v) { if (leaving.on) return; try { localStorage.setItem("yt." + k, JSON.stringify(v)); } catch { } },
 };
 
 // ---------------------------------------------------------------- server
@@ -201,6 +203,8 @@ export async function api(path, { method = "GET", body, ttl = 0, signal, quiet =
 export let PUBLIC = false;
 // watching without an account on a server with accounts (HT_GUESTS): the library stays in this browser too
 export let GUEST = false;
+// the account signed in, and everyone signed in in this browser (a shared TV, people.js), it included
+export let ME = "", PEOPLE = [];
 export let SERVER_MAX_H = Infinity;     // the operator's quality cap (HT_MAX_HEIGHT), to save bandwidth
 // the instance's own name (HT_NAME) and extra menu links (HT_LINKS)
 let NAME = "";
@@ -238,6 +242,8 @@ export const modeReady = fetch("/api/p/health", { credentials: "same-origin" })
     // a new server: how it will be used comes first
     if (h.setup) { location.replace("/y/server.html"); return new Promise(() => { }); }
     return fetch("/api/p/auth/me", { credentials: "same-origin" }).then((r) => r.json()).then((m) => {
+      ME = typeof m.user === "string" ? m.user : "";
+      PEOPLE = Array.isArray(m.people) ? m.people : [];
       if (h.guests) {
         GUEST = !m.user;
         PUBLIC = PUBLIC || GUEST;

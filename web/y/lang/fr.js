@@ -895,4 +895,7 @@ export default {
  "그룹 없음": "Sans groupe",
  "내 음악 재생목록": "Mes playlists musicales",
  "{0}곡": "{0} titres",
+
+ "누가 볼까요?": "Qui regarde ?",
+ "계정 추가": "Ajouter un compte"
 };

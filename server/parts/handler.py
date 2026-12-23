@@ -242,19 +242,58 @@ class H(BaseHTTPRequestHandler):
                 return v
         return ""
 
+    _mine = None                 # (user, token) of this browser's session cookie, when it is good
+
     def cookie_user(self):
         """the account this request is signed in to, or None; self._gen: the session generation it signed in with"""
-        self._gen = None
+        self._gen = self._mine = None
         for part in (self.headers.get("Cookie") or "").split(";"):
             k, _, v = part.strip().partition("=")
             if k == COOKIE:
-                return self._session_user(v)
+                user = self._session_user(v)
+                self._mine = (user, v) if user else None
+                return user
         a = self.headers.get("Authorization") or ""
         if a[:7].lower() == "bearer ":          # an app signed in through the browser (app_pair_*)
             return self._session_user(a[7:].strip())
         user = self.basic_user()
         self._gen = self._basic_gen if user else None
         return user
+
+    def people(self):
+        """everyone signed in in this browser, [(user, token)]: the one in use too"""
+        out = people_read(self.cookie_value(PEOPLE_COOKIE))
+        if self._mine and self._mine[0] not in dict(out):
+            out.append(self._mine)
+        return out
+
+    def session_line(self, name, value, max_age):
+        flags = "HttpOnly; Secure; SameSite=Lax" if self.secure() else "HttpOnly; SameSite=Lax"
+        value = "".join(c for c in value if c in "abcdefghijklmnopqrstuvwxyz0123456789_.~")
+        return f"{name}={value}; Path=/; Max-Age={int(max_age) if value else 0}; {flags}"
+
+    def people_lines(self, people):
+        """the Set-Cookie line that keeps these people; none when it is one person and always was"""
+        value = "~".join(tok for _, tok in people[-PEOPLE_MAX:]) if len(people) > 1 else ""
+        if not value and not self.cookie_value(PEOPLE_COOKIE):
+            return ()
+        return (self.session_line(PEOPLE_COOKIE, value, SESSION_DAYS * 86400),)
+
+    def people_sign_in(self, token):
+        """the lines for a new sign-in: added to who is here when the page asked for that, else in place of the one in use"""
+        user, now = session_user(token), self._mine and self._mine[0]
+        add = self.cookie_value(ADD_COOKIE) == "1"
+        people = [(u, t) for u, t in self.people() if u != user and (add or u != now)]
+        lines = self.people_lines(people + [(user, token)] if user else people)
+        return lines + ((f"{ADD_COOKIE}=; Path=/api/p/auth; Max-Age=0",) if add else ())
+
+    def send_signed_out(self, d):
+        """the account in use leaves this browser. The others signed in here stay: the answer names one of them, in use
+        until the page has asked who it is"""
+        left = [(u, t) for u, t in self.people() if not self._mine or u != self._mine[0]]
+        if not left:
+            return self.send_cookie(200, d, "", 0, also=self.people_lines([]))
+        return self.send_cookie(200, {**d, "user": left[0][0]}, left[0][1], SESSION_DAYS * 86400, also=self.people_lines(left))
 
     def _session_user(self, token):
         user = session_user(token)
@@ -344,6 +383,8 @@ class H(BaseHTTPRequestHandler):
             flags = "HttpOnly; Secure; SameSite=Lax" if self.secure() else "HttpOnly; SameSite=Lax"
             if cookie:
                 self.send_header("Set-Cookie", f"{COOKIE}={cookie}; Path=/; Max-Age={SESSION_DAYS * 86400}; {flags}")
+                for line in self.people_sign_in(cookie):
+                    self.send_header("Set-Cookie", line)
             if started or p.endswith("/callback"):
                 # the round trip's state, kept by this browser alone (Lax still comes back on the provider's redirect)
                 self.send_header("Set-Cookie", f"{OIDC_COOKIE}={started or ''}; Path=/; Max-Age={600 if started else 0}; {flags}")
@@ -368,9 +409,17 @@ class H(BaseHTTPRequestHandler):
             # the settings page: "ok" (the owner, or a server without sign-in), "password" (it asks one), else no
             acc = settings_access(who, None, self.client_ip()) if not setup["needed"] else "setup"
             linked = bool(who and OIDC and (jload(USERS, {}).get(who) or {}).get("oidc"))
-            return self.send(200, {"accounts": ACCOUNTS, "user": who, "guests": GUESTS, "sso_linked": linked,
+            people, lines = [], ()
+            if ACCOUNTS and self._mine:
+                # each page load asks this: the sessions of everyone in this browser get their full time again (once a day)
+                before = self.people()
+                people = [(u, session_renewed(t)) for u, t in before]
+                if people != before:
+                    lines = (self.session_line(COOKIE, dict(people)[who], SESSION_DAYS * 86400),) + self.people_lines(people)
+            return self.send(200, {"people": [u for u, _ in people],
+                                   "accounts": ACCOUNTS, "user": who, "guests": GUESTS, "sso_linked": linked,
                                    "sso": OIDC_NAME if OIDC else None, "passwords": not OIDC_ONLY, "invite_only": INVITE_ONLY,
-                                   "code_sign_in": ACCOUNTS, "settings": acc if acc in ("ok", "password", "setup") else None})
+                                   "code_sign_in": ACCOUNTS, "settings": acc if acc in ("ok", "password", "setup") else None}, also=lines)
         if ACCOUNTS and p.endswith("/api/p/auth/signins"):     # the account's own recent sign-ins (Settings)
             who = _req.user
             if not who:
@@ -636,13 +685,22 @@ class H(BaseHTTPRequestHandler):
                 code, d = auth_end_all(_req.user)
                 if code != 200:
                     return self.send(code, d)
-            return self.send_cookie(200, {"ok": True}, "", 0)
+            return self.send_signed_out({"ok": True})
+        if ACCOUNTS and p.endswith("/api/p/auth/switch"):    # someone else signed in in this browser
+            people, user = self.people(), str(body.get("user", ""))
+            tok = dict(people).get(user)
+            if not tok:                                      # signed out everywhere, or not used for too long
+                return self.send(404, {"error": "This account has to sign in again"}, also=self.people_lines(people))
+            tok = session_renewed(tok)
+            return self.send_cookie(200, {"ok": True, "user": user}, tok, SESSION_DAYS * 86400,
+                                    also=self.people_lines([(u, tok if u == user else t) for u, t in people]))
         if ACCOUNTS and p.endswith("/api/p/auth/password"):
             code, d = auth_password(body, _req.user, self.client_ip())
             if code != 200:
                 return self.send(code, d)
             gen = int(jload(USERS, {}).get(_req.user, {}).get("gen", 1))     # the one the change just made
-            return self.send_cookie(200, d, session_make(_req.user, gen), SESSION_DAYS * 86400)
+            tok = session_make(_req.user, gen)
+            return self.send_cookie(200, d, tok, SESSION_DAYS * 86400, also=self.people_sign_in(tok))
         if ACCOUNTS and (p.endswith("/api/p/auth/signup") or p.endswith("/api/p/auth/login")):
             if OIDC_ONLY:
                 return self.send(403, {"error": "Passwords are turned off on this server"})
@@ -652,7 +710,7 @@ class H(BaseHTTPRequestHandler):
                 return self.send(code, d)
             cookie = d.pop("cookie")
             signin_note(d.get("user"), "sign-up" if fn is auth_signup else "password", dev=_device_of(self.headers.get("User-Agent")))
-            return self.send_cookie(200, d, cookie, SESSION_DAYS * 86400)
+            return self.send_cookie(200, d, cookie, SESSION_DAYS * 86400, also=self.people_sign_in(cookie))
         if ACCOUNTS and p.endswith("/api/p/auth/invite"):
             # the sign-up page asks whether an invite still works as soon as it has one (from the link or typed
             # in), so nobody fills in the form for nothing; the sign-up checks it again

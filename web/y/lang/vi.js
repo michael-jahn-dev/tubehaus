@@ -895,4 +895,7 @@ export default {
  "그룹 없음": "Không thuộc nhóm",
  "내 음악 재생목록": "Danh sách nhạc của tôi",
  "{0}곡": "{0} bài hát",
+
+ "누가 볼까요?": "Ai đang xem?",
+ "계정 추가": "Thêm tài khoản"
 };

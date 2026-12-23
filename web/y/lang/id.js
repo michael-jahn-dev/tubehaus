@@ -895,4 +895,7 @@ export default {
  "그룹 없음": "Tanpa grup",
  "내 음악 재생목록": "Playlist musik saya",
  "{0}곡": "{0} lagu",
+
+ "누가 볼까요?": "Siapa yang menonton?",
+ "계정 추가": "Tambah akun"
 };

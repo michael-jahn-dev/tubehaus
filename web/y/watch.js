@@ -1,5 +1,5 @@
 // Watch page, Shorts, mini player
-import { $, $$, el, esc, icon, api, lib, settings, toast, fmtTime, fmtViews, fmtCount, ago, epoch, exactTime, thumb, normVideo, metaOf, pickThumb, fmtSubs, safeHtml, linkify, parseT, copy, PUBLIC, siteName, incognito } from "./util.js";
+import { $, $$, el, esc, icon, api, lib, settings, toast, fmtTime, fmtViews, fmtCount, ago, epoch, exactTime, thumb, normVideo, metaOf, pickThumb, fmtSubs, safeHtml, linkify, parseT, copy, PUBLIC, siteName, incognito, leaving } from "./util.js";
 import { videoInfo, videoInfoFast, prefetch, player, state, card, norm, remember, known, fillProgress, infinite, avatar, subBtn, navigate, videoMenu, shareDialog, saveDialog, downloadDialog, keysDialog, setList, inList, queue, setPosCache, hasPos, ensurePos, posToken, applyPosFetched, getPos, isWatched, setWatched, onWatchedChange, pageCleanup, popup, closePopup, syncWatchedMenuItem, mi } from "./core.js";
 import { loadPlaylist, plFill, plTotal } from "./pages.js";
 import { capText } from "./player.js";
@@ -36,7 +36,7 @@ onWatchedChange(applyActiveWatchedGuard);
 // ---------------------------------------------------------------- saving progress (resume + history)
 function saveProgress(force) {
   const v = player.video;
-  if (!W.id || !W.v || player.live || player.info?.videoId !== W.id || W.v.id !== W.id || incognito.on) return;
+  if (!W.id || !W.v || player.live || player.info?.videoId !== W.id || W.v.id !== W.id || incognito.on || leaving.on) return;
   const now = Date.now();
   if (!force && now - W.lastSave < 9000) return;
   const t = Math.floor(v.currentTime), len = Math.floor(v.duration || W.v.len || 0);
@@ -71,7 +71,7 @@ player.video.addEventListener("timeupdate", () => {
 });
 function flushRecSig(beacon) {
   const rec = state.lib.rec, id = W.id, info = W.info || {};
-  if (PUBLIC || incognito.on || !recOn(rec) || !W.sigOn || W.sigSent || !id || W.sigId !== id || !/^[\w-]{11}$/.test(id)) return;
+  if (PUBLIC || incognito.on || leaving.on || !recOn(rec) || !W.sigOn || W.sigSent || !id || W.sigId !== id || !/^[\w-]{11}$/.test(id)) return;
   if (info.liveNow || info.isUpcoming) return;
   const liked = inList("likes", id), disliked = inList("dislikes", id);
   if (W.sigT < 1 && !liked && !disliked) return;

@@ -60,8 +60,9 @@ const post = (what, body) => {
 };
 const shown = (c) => c.slice(0, 4) + "-" + c.slice(4);
 
-/** the code view inside card (the sign-in page's box); onClose when "Sign in another way" brings the form back */
-export function codeView(card, { back = "/", tv = false, onClose } = {}) {
+/** the code view inside card (the sign-in page's box); onClose when "Sign in another way" brings the form back;
+ *  onCancel: a Cancel button too (adding an account, there is a page to go back to) */
+export function codeView(card, { back = "/", tv = false, onClose, onCancel } = {}) {
   if (!document.getElementById("cvcss")) document.head.append(el("style", { id: "cvcss" }, CSS));
   // "... go to {0} ...": the address in bold
   const [before, after] = $t("또는 로그인된 휴대폰이나 컴퓨터에서 {0} 에 들어가서 이 코드를 입력하세요", "\u0001").split("\u0001");
@@ -71,6 +72,7 @@ export function codeView(card, { back = "/", tv = false, onClose } = {}) {
   const newBtn = el("button", { type: "button" }, $t("새 코드 받기"));
   const copyBtn = tv ? null : el("button", { type: "button" }, $t("링크 복사"));
   const otherBtn = el("button", { type: "button" }, $t("다른 방법으로 로그인"));
+  const cancelBtn = onCancel ? el("button", { type: "button" }, $t("취소")) : null;
   const heading = el("h1", { tabindex: "-1" }, $t("코드로 로그인"));
   const box = el("section", { class: "cv" }, heading,
     el("div", { class: "cvgrid" },
@@ -79,7 +81,7 @@ export function codeView(card, { back = "/", tv = false, onClose } = {}) {
           el("li", null, before, el("b", null, location.host + "/activate"), after || "")),
         el("p", { class: "cvcode" }, codeText, spoken), leftLine, status),
       qrBox),
-    el("div", { class: "cvbtns" }, newBtn, copyBtn, otherBtn));
+    el("div", { class: "cvbtns" }, newBtn, copyBtn, otherBtn, cancelBtn));
   card.classList.add("cvwide");
   card.classList.toggle("cvtv", !!tv);
   card.append(box);
@@ -223,6 +225,13 @@ export function codeView(card, { back = "/", tv = false, onClose } = {}) {
       t.remove();
     }
     if (ok) say($t("링크를 복사했어요"), "ok");
+  };
+  if (cancelBtn) cancelBtn.onclick = () => {
+    closed = true;
+    run++;
+    clearTimeout(timer);
+    clearInterval(tick);
+    post("cancel").catch(() => { }).then(onCancel);
   };
   otherBtn.onclick = () => {
     closed = true;

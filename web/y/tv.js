@@ -3,6 +3,7 @@
 // On the watch page the player fills the screen: left/right = 10 s, OK = play/pause, down = into the control bar.
 import { $t } from "./i18n.js";
 import { $, $$, settings, toast, icon } from "./util.js";
+import { whoOpen, whoBack } from "./people.js";
 import { player, state, prefetch, closePopup, known, videoMenu } from "./core.js";
 
 const UA = navigator.userAgent;
@@ -100,6 +101,7 @@ function focusEl(el) {
 
 // close the top layer first; with nothing left to close go back. On the first screen return "exit" (the TV app quits)
 function back() {
+  if (whoOpen()) return whoBack();
   if ($("#modal")?.classList.contains("show")) { const m = $("#modal"); if (m.dismiss) m.dismiss(); else { m.className = ""; m.innerHTML = ""; } return "ok"; }
   if ($("#popup")?.classList.contains("show")) { closePopup(true); return "ok"; }
   if (player.root.querySelector(".ytp-menu.show")) { player.closeMenu(); (player.root.querySelector(".b-set") || player.root).focus(); player.showCtl(true); return "ok"; }
@@ -218,6 +220,7 @@ export function initTV() {
       if (back() === "exit") tvExit();
       return;
     }
+    if (whoOpen()) return;         // "Who's watching?" has its own keys (people.js)
     // media keys
     // Samsung and LG remotes give their media keys as key codes
     const byCode = { 415: "MediaPlay", 19: "MediaPause", 10252: "MediaPlayPause", 417: "MediaFastForward", 412: "MediaRewind" }[e.keyCode];

@@ -895,4 +895,7 @@ export default {
  "그룹 없음": "Grupsuz",
  "내 음악 재생목록": "Müzik çalma listelerim",
  "{0}곡": "{0} şarkı",
+
+ "누가 볼까요?": "Kim izliyor?",
+ "계정 추가": "Hesap ekle"
 };

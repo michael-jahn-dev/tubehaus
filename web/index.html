@@ -32,6 +32,9 @@
     if (s.calm) document.documentElement.classList.add("calm");
     if (s.hideMusic) document.documentElement.classList.add("no-music");
     if (s.hideShorts) document.documentElement.classList.add("no-shorts");
+    // a TV several people share: nothing of the last one shows before "Who's watching?" does (y/people.js; 10 s at most)
+    if (localStorage.getItem("yt.whoAsk") && !sessionStorage.getItem("yt.whoAsked") && location.pathname !== "/watch") {
+      document.documentElement.classList.add("who-wait"); setTimeout(function () { document.documentElement.classList.remove("who-wait"); }, 10000); }
     if (s.hideLogo) document.documentElement.classList.add("no-logo");
     // Arabic reads right to left: set before the first paint, as y/i18n.js does
     if (s.lang === "ar") document.documentElement.dir = "rtl"; } catch (e) { }
