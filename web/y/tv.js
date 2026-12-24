@@ -80,6 +80,7 @@ function move(dir, from, repeat = false) {
   const a = rectOf(cur), ac = mid(a);
   // left and right mean the same row, on every page (what is beside nothing leads into the rail, below)
   const row = (dir === "left" || dir === "right") && !inside && scope() === document;
+  const rows = !!cur.closest(".tvwide");
   const found = [];
   for (const el of list) {
     if (el === cur || rail.contains(el) !== (inside && dir !== side[1])) continue;
@@ -94,6 +95,9 @@ function move(dir, from, repeat = false) {
     // out of the rail: the first thing beside it that is on the screen
     if (inside && dir === side[1] && (b.top < 0 || b.bottom > innerHeight)) continue;
     // strongly prefer items in the same row / column
+    // in a dialog of rows (the filters) up and down never leave one out, left and right stay in theirs
+    if (rows) along *= 40;
+    if (rows && (dir === "left" || dir === "right") && (b.bottom <= a.top + 4 || b.top >= a.bottom - 4)) continue;
     found.push([Math.max(0, along) + across * (dir === "left" || dir === "right" ? 3 : 1.2), el]);
   }
   found.sort((x, y) => x[0] - y[0]);
@@ -105,6 +109,8 @@ function move(dir, from, repeat = false) {
 function focusEl(el, repeat = false) {
   el.focus({ preventScroll: true });
   const r = rectOf(el), strip = el.closest(".hrow, .chips, .sub-strip, .shorts-row, .m-hrow, .h2-cont-row"), s = strip && strip.getBoundingClientRect();
+  // in a dialog or a menu that scrolls by itself
+  if (el.closest("#modal, #popup")) { el.scrollIntoView({ block: "nearest", inline: "nearest" }); return; }
   // scroll it to about the middle (so the header does not cover it)
   // (held down it jumps: an animation started anew at every step only stutters)
   if (r.top < 80 || r.bottom > innerHeight - 40 || (s && (r.left < s.left + 8 || r.right > s.right - 8))) boxOf(el).scrollIntoView({ block: "center", inline: "nearest", behavior: repeat ? "auto" : "smooth" });

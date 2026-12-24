@@ -3,8 +3,9 @@
 // opens. The arrows themselves are in tv.js.
 import { $t } from "./i18n.js";
 import { $, $$, icon, toast, incognito, ME } from "./util.js";
-import { state, navigate } from "./core.js";
+import { state, navigate, dialog } from "./core.js";
 import { openWho } from "./people.js";
+import { bellDialog } from "./bell.js";
 
 const rail = () => $("#mguide");
 const railItem = () => $("a.act", rail()) || $("a", rail());
@@ -25,15 +26,40 @@ export function fromRail() {
 
 // ---------------------------------------------------------------- search: the header's own box, large and alone
 export const searchOpen = () => document.body.classList.contains("tvsearch");
-export function openSearch() {
+let opener = null;              // the box over the results, when the search was opened there
+export function openSearch(at) {
   from = null;
+  opener = at instanceof Element ? at : null;
+  const q = $("#q");
   document.body.classList.add("tvsearch");
-  $("#q").focus();
+  q.focus();
+  q.setSelectionRange(q.value.length, q.value.length);       // on with the words there are, not over them
 }
 export function closeSearch() {
   document.body.classList.remove("tvsearch");
   $("#q").blur();
-  $(".ri", rail()).focus({ preventScroll: true });
+  $("#q").value = new URLSearchParams(location.search).get("search_query") || "";
+  (opener?.isConnected ? opener : $(".ri", rail())).focus({ preventScroll: true });
+}
+
+// ---------------------------------------------------------------- the filters of a search: one dialog, applied at once
+// not on a TV: what only glasses can show, and what YouTube lists by place or purchase
+const NOT_HERE = ["360", "vr180", "3d", "location", "purchased"];
+/** groups: pages.js' FILTERS; f: what is set now; go(f): search with these; rules(f, group, value): f with one changed */
+export function filterDialog(groups, f, views, rules, go) {
+  let now = f;
+  const G = [...Object.entries(groups).map(([k, [t, o]]) => [k, t, k === "features" ? o.filter(([v]) => !NOT_HERE.includes(v) || f.features.includes(v)) : o]), ["min_views", ...views]];
+  const on = (k, v) => (k === "features" ? now.features.includes(v) : String(now[k]) === v);
+  const { box, close } = dialog(`<div class="tvb-h"><b>${$t("{0} 필터{1}", "", "").trim()}</b><button class="x" data-close aria-label="${$t("닫기")}">${icon("close")}</button></div>
+    <div class="tf">${G.map(([k, t, o]) => `<div class="tf-r"><h4>${t}</h4><div class="tf-c">${o.map(([v, l]) => `<button class="chip" data-k="${k}" data-v="${v}">${l}</button>`).join("")}</div></div>`).join("")}</div>
+    <div class="tf-b"><button class="pill go">${$t("적용")}</button><button class="pill ghost reset">${$t("처음대로")}</button></div>`,
+  { cls: "tvwide", onClose: () => $(".filt")?.focus({ preventScroll: true }) });
+  const paint = () => $$(".chip", box).forEach((b) => { const x = on(b.dataset.k, b.dataset.v); b.classList.toggle("on", x); b.setAttribute("aria-pressed", x); });
+  $$(".chip", box).forEach((b) => (b.onclick = () => { now = rules(now, b.dataset.k, b.dataset.v); paint(); }));
+  $(".go", box).onclick = () => { close(); go(now); };
+  $(".reset", box).onclick = () => { now = { date: "", type: "all", duration: "", features: [], sort: "relevance", min_views: "", max_views: "" }; paint(); };
+  paint();
+  ($(".chip.on", box) || $(".chip", box)).focus({ preventScroll: true });
 }
 
 // ---------------------------------------------------------------- the rail
@@ -54,14 +80,14 @@ export function initTvHome() {
   trends.dataset.nav = "";
   trends.dataset.r = "trending";
   $('a[data-r="you"]', r).before(trends);
-  // the header's bell: its list opens beside the rail, and its number is shown here too
+  // the header's bell: its list opens as a dialog, and its number is shown here too
   const bell = make("button", "ri end bell", "bell", $t("알림")), num = $("#bell .badge");
   const count = document.createElement("i");
   bell.append(count);
   const same = () => { count.textContent = num.hidden ? "" : num.textContent; };
   new MutationObserver(same).observe(num, { attributes: true, childList: true, characterData: true, subtree: true });
   same();
-  bell.onclick = async () => { await $("#bell").onclick({ currentTarget: bell }); $("#popup .nt")?.focus({ preventScroll: true }); };
+  bell.onclick = bellDialog;
   // incognito: named by what it does next, teal while it is on
   const inc = make("button", "ri inc", "incognito", "");
   const state_ = () => { inc.lastChild.textContent = $t(incognito.on ? "시크릿 모드 끄기" : "시크릿 모드 켜기"); inc.setAttribute("aria-label", inc.lastChild.textContent); inc.classList.toggle("on", incognito.on); };

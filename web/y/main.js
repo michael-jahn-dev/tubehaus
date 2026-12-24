@@ -6,6 +6,7 @@ import * as P from "./pages.js";
 import * as MU from "./music.js";
 import { watch, shorts, initMini, dockMini, stopPlayer } from "./watch.js";
 import { initTV } from "./tv.js";
+import { unread } from "./bell.js";
 import { initPeople, peopleMenu, switchTo, addAccount } from "./people.js";
 import { initDeArrow } from "./dearrow.js";
 import { initAvatars } from "./avatars.js";
@@ -289,8 +290,7 @@ addEventListener("click", (e) => { if (e.target.closest("#guide a[data-nav]")) d
 async function bell() {
   try {
     const f = await lib("feed", { ttl: 120000, quiet: true });
-    const seen = local.get("bellSeen", 0);
-    const fresh = f.items.filter((x) => x.published > seen && !x.short);
+    const fresh = f.items.filter((x) => !x.short && unread(x));
     const b = $("#bell .badge");
     b.textContent = fresh.length > 9 ? "9+" : fresh.length;
     b.hidden = !fresh.length;
@@ -311,6 +311,7 @@ $("#bell").onclick = async (e) => {
     () => { });
 };
 setInterval(bell, 10 * 60000);
+addEventListener("bellread", bell);
 
 // ---------------------------------------------------------------- incognito (#416): shown in the bar while on, a click ends it
 incognito.set(incognito.on);

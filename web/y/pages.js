@@ -1,7 +1,7 @@
 // List pages: home, search, channel, playlist, subscriptions, history, you, trending, settings
 import { face, faceDialog } from "./faces.js";
 import { signedOut } from "./people.js";
-import { $, $$, el, esc, icon, api, lib, settings, local, toast, incognito, fmtTime, fmtViews, ago, thumb, normVideo, pickThumb, localUrl, safeHtml, linkify, dropCache, PUBLIC, GUEST, localLibrary, IPHONE, IPAD, siteName, KEEP, kept, modeReady, SERVER_SETTINGS, SERVER_VERSION, releaseUrl } from "./util.js";
+import { $, $$, el, esc, icon, api, lib, settings, local, toast, incognito, fmtTime, fmtViews, fmtCount, ago, thumb, normVideo, pickThumb, localUrl, safeHtml, linkify, dropCache, PUBLIC, GUEST, localLibrary, IPHONE, IPAD, siteName, KEEP, kept, modeReady, SERVER_SETTINGS, SERVER_VERSION, releaseUrl } from "./util.js";
 import { state, card, metaLine, chAvatar, channelCard, playlistCard, norm, remember, known, fillProgress, clearWatchedCache, infinite, avatar, subBtn, isSub, navigate, popup, mi, videoMenu, dialog, loadLib, setList, pageCleanup, renderGuideSubs, blockChannel, confirmDialog, refresh, askText } from "./core.js";
 import { SB_CATS } from "./player.js";
 import { SPEEDS } from "./speed.js";
@@ -245,20 +245,19 @@ export async function search(page, m, alive) {
   // fewest views / oldest first and the view range are worked out here over the loaded results: videos only
   const localMode = ranged || LOCAL_SORTS.has(f.sort);
   if (localMode) f.type = "video";
+  const tv = document.documentElement.classList.contains("tv");
   const query = (nf) => {
     const u = new URLSearchParams({ search_query: q });
     for (const [k, v] of Object.entries(nf)) { const s = Array.isArray(v) ? v.join(",") : v; if (s !== "" && !(k === "type" && s === "all") && !(k === "sort" && s === "relevance")) u.set(k, s); }
-    u.set("filters", "1");                           // the filter panel stays open after a pick
+    if (!tv) u.set("filters", "1");                           // the filter panel stays open after a pick
     return "/results?" + u;
   };
-  const open = sp.get("filters") === "1";
+  const open = sp.get("filters") === "1" && !tv;
   const active = (f.date ? 1 : 0) + (f.type !== "all" ? 1 : 0) + (f.duration ? 1 : 0) + f.features.length + (f.sort !== "relevance" ? 1 : 0) + (ranged ? 1 : 0);
-  page.innerHTML = `<div class="search-page"><div class="sp-top"><button class="pill ghost filt" aria-expanded="${open}">${$t("{0} 필터{1}", icon("tune"), active ? ` (${active})` : "")}</button></div>
-    <div class="filters"${open ? "" : " hidden"}></div><p class="search-note" role="status" hidden></p><div class="results"></div><button class="pill search-more" hidden>${$t("결과 더 불러오기")}</button></div>`;
-  const filt = $(".filters", page);
-  filt.innerHTML = Object.entries(FILTERS).map(([k, [title, opts]]) => `<div class="fcol"><h4>${title}</h4>${opts.map(([v, l]) => {
-    const on = k === "features" ? f.features.includes(v) : f[k] === v;
-    const nf = { ...f, features: [...f.features] };
+  // a filter picked (or taken back): what follows from it for the others
+  const picked = (o, k, v) => {
+    const on = k === "features" ? o.features.includes(v) : o[k] === v;
+    const nf = { ...o, features: [...o.features] };
     if (k === "features") nf.features = on ? nf.features.filter((x) => x !== v) : [...nf.features, v];
     else nf[k] = on && v && k !== "type" && k !== "sort" ? "" : v;
     if (k === "type" && !["all", "video"].includes(v)) {          // channels and playlists have no view counts
@@ -266,7 +265,16 @@ export async function search(page, m, alive) {
       if (LOCAL_SORTS.has(nf.sort)) nf.sort = "relevance";
     }
     if (LOCAL_SORTS.has(nf.sort) || nf.min_views !== "" || nf.max_views !== "") nf.type = "video";
-    return `<a href="${esc(query(nf))}" data-nav class="${on ? "on" : ""}">${l}${on && v && k !== "type" && k !== "sort" ? " " + icon("close") : ""}</a>`;
+    return nf;
+  };
+  // on a TV the header with its box is not there: the words stand over the results, and OK on them changes them
+  const words = tv ? `<button class="sp-q" aria-label="${$t("검색")}: ${esc(q)}">${icon("search")}<span dir="auto">${esc(q)}</span>${icon("keyboard")}</button>` : "";
+  page.innerHTML = `<div class="search-page"><div class="sp-top">${words}<button class="pill ghost filt" aria-expanded="${open}">${$t("{0} 필터{1}", icon("tune"), active ? ` (${active})` : "")}</button></div>
+    <div class="filters"${open ? "" : " hidden"}></div><p class="search-note" role="status" hidden></p><div class="results"></div><button class="pill search-more" hidden>${$t("결과 더 불러오기")}</button></div>`;
+  const filt = $(".filters", page);
+  filt.innerHTML = Object.entries(FILTERS).map(([k, [title, opts]]) => `<div class="fcol"><h4>${title}</h4>${opts.map(([v, l]) => {
+    const on = k === "features" ? f.features.includes(v) : f[k] === v;
+    return `<a href="${esc(query(picked(f, k, v)))}" data-nav class="${on ? "on" : ""}">${l}${on && v && k !== "type" && k !== "sort" ? " " + icon("close") : ""}</a>`;
   }).join("")}</div>`).join("") + `<form class="view-range fcol"><h4>${$t("조회수 범위")}</h4>
     <label>${$t("최소 조회수")}<input name="min_views" type="number" min="0" step="1" inputmode="numeric" value="${f.min_views}" placeholder="0"></label>
     <label>${$t("최대 조회수")}<input name="max_views" type="number" min="0" step="1" inputmode="numeric" value="${f.max_views}" placeholder="${esc($t("제한 없음"))}"></label>
@@ -283,6 +291,12 @@ export async function search(page, m, alive) {
     navigate(query(nf));
   };
   $(".filt", page).onclick = (e) => { filt.hidden = !filt.hidden; e.currentTarget.setAttribute("aria-expanded", String(!filt.hidden)); };
+  if (tv) import("./tvhome.js").then((m) => {
+    if (!alive()) return;
+    $(".sp-q", page).onclick = (e) => m.openSearch(e.currentTarget);
+    const views = [$t("최소 조회수"), [["", $t("전체")], ...[1e4, 1e5, 1e6].map((n) => [String(n), fmtCount(n) + "+"])]];
+    $(".filt", page).onclick = () => m.filterDialog(FILTERS, f, views, picked, (nf) => navigate(query(nf)));
+  });
   const box = $(".results", page), note = $(".search-note", page), more = $(".search-more", page);
   box.innerHTML = skelRows();
   let pg = 1;

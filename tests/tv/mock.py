@@ -75,7 +75,8 @@ class H(BaseHTTPRequestHandler):
         # AUDIT
         V=lambda v:{"type":"video","videoId":v["id"],"title":v["title"],"author":v["author"],"authorId":v["authorId"],"lengthSeconds":v["len"],"viewCount":v["views"],"published":v["published"],"description":"Beschreibung zum Video mit etwas mehr Text."}
         if p.startswith("/api/v1/search") and "suggestions" in p: return self.out(json.dumps({"suggestions":["nachtzug","nachtzug norden","nachtzug test","nachtzug schweden"]}),"application/json")
-        if p.startswith("/api/v1/search"): return self.out(json.dumps([{"type":"channel","author":"Nachtzug","authorId":"UC%022d"%3,"subCount":128000,"videoCount":44,"authorThumbnails":[{"url":"/av/3.svg","width":176}],"description":"Reisen auf Schienen"}]+[V(v) for v in feed]),"application/json")
+        if p=="/api/v1/trending": return self.out(json.dumps([V(v) for v in feed]),"application/json")
+        if p.startswith("/api/v1/search"): return self.out(json.dumps([{"type":"channel","author":"Nachtzug","authorId":"UC%022d"%3,"subCount":128000,"videoCount":44,"authorThumbnails":[{"url":"/av/3.svg","width":176}],"description":"Reisen auf Schienen"},{"type":"playlist","title":"Alle Nachtzugreisen","playlistId":"PL1","author":"Nachtzug","videoCount":12,"videos":[{"videoId":"vid00000003"}]}]+[V(v) for v in feed]),"application/json")
         m=re.match(r"/api/v1/channels/(UC\d+)(/\w+)?",p)
         if m:
             if m[2]: return self.out(json.dumps({"videos":[V(v) for v in feed],"playlists":[]}),"application/json")

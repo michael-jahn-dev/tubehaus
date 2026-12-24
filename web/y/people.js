@@ -10,7 +10,7 @@ const AWAY = 2 * 3600e3;
 const ASKED = "yt.whoAsked", MUST = "yt.whoMust";        // sessionStorage: already asked in this run / signed out, so ask
 const ASK = "yt.whoAsk", WHO = "yt.who", OF = "yt.of:";  // localStorage: ask at the next start / whose things these are / put by
 // what this browser keeps for a person (the settings are the device's and stay)
-const MINE = ["sh", "srHideSugg", "blockedCh", "blockedUp", "hidden", "hiddenUp", "bellSeen", "subsGroup", "party.name",
+const MINE = ["sh", "srHideSugg", "blockedCh", "blockedUp", "hidden", "hiddenUp", "bellSeen", "bellRead", "subsGroup", "party.name",
   "music.queue", "music.at", "music.tab", "music.recent", "music.likes", "music.opened", "music.searches"].map((k) => "yt." + k);
 
 const session = {

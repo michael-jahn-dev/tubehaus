@@ -73,7 +73,25 @@ async def main():
     await p.goto(O+"/"); await p.wait_for_timeout(2500); await k("ArrowLeft"); seq=[]
     for _ in range(12): await k("ArrowDown",w=60); seq.append((await F()).split("|")[1])
     print("  Leiste",seq); ok("Trends, Benachrichtigungen, Inkognito",all(any(x in y for y in seq) for x in ("Trends","Benachrichtigungen","Inkognito"))); await S("rail")
-    await p.evaluate("document.querySelector('#mguide .bell').focus()"); await k("Enter",w=700); ok("Mitteilungen offen, erste gewaehlt","nt" in (await F()).split("|")[-1],await F()); await S("bell"); await k("ArrowDown"); await k("Escape"); ok("zu",await p.locator("#popup.show").count()==0)
+    await p.evaluate("document.querySelector('#mguide .bell').focus()"); await k("Enter",w=700); ok("Mitteilungen offen, erste gewaehlt","bl-it" in (await F()).split("|")[-1],await F()); await S("bell"); r=await p.evaluate("(()=>{const r=document.querySelector('.dlg.bell').getBoundingClientRect();return [r.left-(innerWidth-r.right),r.top-(innerHeight-r.bottom)]})()"); ok("in der Mitte",abs(r[0])<3 and abs(r[1])<3,r)
+    B=lambda:p.evaluate("document.querySelector('#mguide .bell i').textContent"); ok("Ansehen allein markiert nichts",await B()!="",await B())
+    for _ in range(9): await k("ArrowDown",w=80)
+    ok("Gewaehltes ganz zu sehen",await p.evaluate("(()=>{const a=document.activeElement.getBoundingClientRect(),b=document.querySelector('.bl').getBoundingClientRect();return a.top>=b.top-1&&a.bottom<=b.bottom+1})()"),await F()); await S("bell2")
+    for _ in range(12):
+        if "bl-it" not in await F(): break
+        await k("ArrowUp",w=60)
+    ok("hoch: Knoepfe","allread" in await F() or (await F()).split("|")[-1]=="x",await F()); await p.evaluate("document.querySelector('.allread').focus()"); await k("Enter",w=700); ok("alle gelesen",await p.locator(".bl .new").count()==0 and await B()=="",await B()); await k("Escape"); ok("zu, zurueck zur Glocke",await p.locator("#modal.show").count()==0 and "bell" in await F(),await F())
+    # Trends wie die anderen Listen
+    await p.goto(O+"/feed/trending"); await p.wait_for_timeout(2500); await S("trends"); r=await p.evaluate("[...document.querySelectorAll('.rank .th')].slice(0,3).map(x=>Math.round(x.getBoundingClientRect().top))"); ok("Trends: drei in einer Reihe",len(r)==3 and max(r)-min(r)<9,r)
+    # Suche: Begriff aendern, Filter
+    await p.goto(O+"/results?search_query=nachtzgu"); await p.wait_for_timeout(2500); await S("search"); print("  Suche",await F()); ok("Suchbegriff steht da",await p.locator(".sp-q").inner_text()=="nachtzgu"); await k("ArrowUp","ArrowUp","ArrowUp"); await p.evaluate("document.querySelector('.sp-q').focus()"); await k("ArrowRight"); ok("daneben Filter","filt" in await F(),await F()); await k("ArrowLeft"); ok("zurueck zum Begriff","sp-q" in await F(),await F()); await k("Enter",w=500); ok("Begriff im Feld",await p.input_value("#q")=="nachtzgu"); await S("edit"); await k("Escape"); ok("Zurueck: wieder am Begriff","sp-q" in await F(),await F())
+    await k("Enter","Backspace","Backspace",w=200); await p.keyboard.type("ug"); await k("Enter",w=2500); ok("korrigiert gesucht","search_query=nachtzug" in p.url and await p.locator(".sp-q").inner_text()=="nachtzug",p.url)
+    await p.evaluate("document.querySelector('.filt').focus()"); await k("Enter",w=400); await S("filter"); ok("Filter offen","chip on" in await F(),await F()); await k("ArrowRight","ArrowRight","ArrowRight","Enter"); Z=[]
+    for _ in range(3): await k("ArrowDown"); Z.append(await p.evaluate("document.activeElement.dataset.k"))
+    ok("runter: keine Zeile ausgelassen",Z==["date","type","duration"],Z); await k("ArrowRight","Enter"); await S("filter2"); n=await p.locator(".tf .chip.on").count(); u=p.url
+    for _ in range(9): await k("ArrowDown",w=60)
+    ok("runter: Anwenden erreichbar",(await F()).split("|")[1] in ("Anwenden","Zurücksetzen"),await F()); ok("bis dahin nichts geladen",p.url==u); await p.evaluate("document.querySelector('.tf-b .go').focus()"); await k("Enter",w=2500); ok("Filter angewandt","date=" in p.url and "duration=" in p.url and "filters=" not in p.url,p.url); ok("Anzahl am Knopf","(2)" in await p.locator(".filt").inner_text()); await p.evaluate("document.querySelector('.filt').focus()"); await k("Enter",w=400); await p.evaluate("document.querySelector('.tf-b .reset').focus()"); await k("Enter"); await k("ArrowLeft","Enter",w=2000); ok("zurueckgesetzt","date=" not in p.url,p.url)
+    await p.goto(O+"/"); await p.wait_for_timeout(2000)
     await p.evaluate("document.querySelector('#mguide .inc').focus()"); await k("Enter"); ok("Inkognito an",await p.evaluate("sessionStorage.getItem('yt.incognito')")=="1"); await S("inc"); await k("Enter"); ok("Inkognito aus",await p.evaluate("sessionStorage.getItem('yt.incognito')") is None)
     # Suchverlauf loeschen
     await p.evaluate("localStorage.setItem('yt.sh',JSON.stringify(['eins','zwei']))"); await p.evaluate("document.querySelector('#mguide .ri').click()"); await p.wait_for_timeout(300); await k("ArrowDown","ArrowRight"); await S("sugg"); await k("Enter"); t=await p.evaluate("localStorage.getItem('yt.sh')"); ok("ein Suchbegriff geloescht",json.loads(t)==["zwei"] and "/results" not in p.url,t); await k("Escape")
