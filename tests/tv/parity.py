@@ -61,6 +61,16 @@ async def main():
         if "lp" in (await F()).split("|")[-1] or "sf" in (await F()).split("|")[-1]: break
         await k("ArrowUp",w=60)
     await p.evaluate("document.querySelector('#tvd .lp').focus()"); await k("Enter"); ok("Playlist wiederholen",await p.evaluate("sessionStorage.getItem('yt.plloop')")=="WL"); await k("ArrowRight"); ok("daneben Zufall","sf" in await F(),await F()); await p.evaluate("sessionStorage.removeItem('yt.plloop')"); await k("Escape")
+    # aus der Liste entfernen: keine leere Zeile, Nummern und Anzahl stimmen
+    async def weg(r): await r.fulfill(json={"ok":True})
+    await c.route("**/api/p/yt/list",weg); await p.goto(O+"/playlist?list=WL"); await p.wait_for_timeout(2500)
+    async def raus(n):
+        await p.evaluate(f"document.querySelectorAll('.plrow .th')[{n}].focus()"); await p.keyboard.down("Enter"); await p.wait_for_timeout(700); await p.keyboard.up("Enter"); await p.wait_for_timeout(300)
+        await p.evaluate("document.querySelector('#popup [data-a=unpl]').focus()"); await k("Enter",w=700)
+    Q=lambda:p.evaluate("[...document.querySelectorAll('.plrow')].map(r=>[r.querySelector('.idx').innerText,r.dataset.vid,new URL(r.querySelector('.th')?.href||'http://x').searchParams.get('index')])")
+    v0=await Q(); await raus(0); v1=await Q(); ok("erste weg, keine leere Zeile",len(v1)==len(v0)-1 and [x[1] for x in v1]==[x[1] for x in v0[1:]],v1); ok("neu nummeriert",[x[0] for x in v1]==[str(j+1) for j in range(len(v1))]==[x[2] for x in v1],v1); ok("Auswahl auf der naechsten",(await F()).startswith(v0[1][1]),await F())
+    h=await p.evaluate("[document.querySelector('.pl-hero .s').innerText,document.querySelector('.pl-btns a').href,document.querySelector('.pl-cover img').src]"); ok("Anzahl und Alle abspielen",str(len(v1)) in h[0] and v1[0][1] in h[1] and v1[0][1] in h[2],h); await S("unlisted")
+    await raus(len(v1)-1); v2=await Q(); ok("letzte weg",len(v2)==len(v1)-1 and (await F()).startswith(v2[-1][1]),await F()); await c.unroute("**/api/p/yt/list")
     # Ende: Empfehlungen
     async def ende(u):
         await p.goto(O+u); await p.wait_for_timeout(3800); await P("player.play()"); await P("player.video.currentTime=player.video.duration-1.2"); await p.wait_for_timeout(2600)
