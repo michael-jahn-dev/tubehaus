@@ -43,12 +43,16 @@ html.tv .ytp:not(.shorts).ctl .ytp-caption { bottom: calc(400 * var(--u)); }
 html.tv body.tvfull #modal, html.tv body.tvfull #popup, html.tv body.tvfull #toast { z-index: 1200; }
 /* the details: the video goes on, smaller, with its channel under it */
 #tvd { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 999; background: var(--bg); color: var(--fg); }
-html.tv body.tvdet .ytp.fs { top: calc(48 * var(--u)) !important; left: calc(56 * var(--u)) !important; right: auto !important; bottom: auto !important; width: calc(1130 * var(--u)) !important; height: calc(636 * var(--u)) !important; min-height: 0; max-height: none; border-radius: calc(20 * var(--u)); overflow: hidden; }
-html.tv body.tvdet .ytp.fs:focus { box-shadow: 0 0 0 calc(5 * var(--u)) var(--bg), 0 0 0 calc(10 * var(--u)) #2dd4bf; }
+/* made smaller by drawing it smaller, its box keeps its size: a TV shows the video on a layer of its own, and is slow to
+   follow when the box itself grows again. Sizes in here are what is seen, divided by .5885 */
+html.tv .ytp.fs { transform-origin: 0 0; }
+html.tv body.tvdet .ytp.fs { transform: translate(calc(56 * var(--u)), calc(48 * var(--u))) scale(.5885); border-radius: calc(34 * var(--u)); overflow: hidden; }
+html.tv body.tvdet .ytp.fs:focus { box-shadow: 0 0 0 calc(8 * var(--u)) var(--bg), 0 0 0 calc(17 * var(--u)) #2dd4bf; }
 html.tv body.tvdet .ytp :is(.tvb, .tvb-h, .tvb-tm, .tvb-hint, .ytp-scrub, .ytp-heat, .ytp-tip) { display: none !important; }
 html.tv body.tvdet .ytp .ytp-bottom { padding: 0; opacity: 1; }
 html.tv body.tvdet .ytp .ytp-bottom::before { display: none; }
-html.tv body.tvdet .ytp .ytp-prog { padding: 0; height: calc(8 * var(--u)); }
+html.tv body.tvdet .ytp .ytp-prog { padding: 0; height: calc(14 * var(--u)); }
+html.tv body.tvdet .ytp:not(.shorts) :is(.ytp-segs, .ytp-sbmarks) { height: calc(14 * var(--u)) !important; }
 html.tv body.tvdet .ytp .ytp-sbmarks { bottom: 0; }
 html.tv body.tvdet .ytp .ytp-caption { bottom: 4% !important; }
 .tvd-l { position: absolute; left: calc(56 * var(--u)); top: calc(712 * var(--u)); width: calc(1130 * var(--u)); }
@@ -374,7 +378,7 @@ html.tv .tvb-tm .ytp-chap .ic { display: none; }
 html.tv .ytp:not(.shorts) .ytp-skipbtn { right: calc(80 * var(--u)); bottom: calc(90 * var(--u)); padding: calc(18 * var(--u)) calc(32 * var(--u)); border: 0; border-radius: calc(40 * var(--u)); background: #fff; color: #0f0f0f; font-size: calc(27 * var(--u)); line-height: calc(36 * var(--u)); font-weight: 600; }
 html.tv .ytp:not(.shorts) .ytp-skipbtn .ic { width: calc(34 * var(--u)); height: calc(34 * var(--u)); }
 html.tv .ytp:not(.shorts).ctl .ytp-skipbtn { bottom: calc(440 * var(--u)); background: #3d424f; color: #fff; }
-html.tv body.tvdet .ytp-skipbtn { right: calc(28 * var(--u)) !important; bottom: calc(36 * var(--u)) !important; }
+html.tv body.tvdet .ytp-skipbtn { right: calc(48 * var(--u)) !important; bottom: calc(61 * var(--u)) !important; transform: scale(1.5); transform-origin: 100% 100%; }
 .tvd-l .m .ic { width: calc(26 * var(--u)); height: calc(26 * var(--u)); vertical-align: middle; margin-right: calc(6 * var(--u)); }
 .tvd-l .w-ch b .ic { width: calc(24 * var(--u)); height: calc(24 * var(--u)); margin-left: calc(8 * var(--u)); vertical-align: middle; }
 .tvd-tabs { overflow-x: auto; scrollbar-width: none; scroll-padding: calc(40 * var(--u)); }
