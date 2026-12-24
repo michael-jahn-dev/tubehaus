@@ -31,7 +31,7 @@ async def main():
     await p.goto(O+"/watch?v=vid00000006"); await p.wait_for_timeout(3500); await P("player.seek(10)"); await p.wait_for_timeout(700); await p.evaluate("document.querySelector('.ytp').classList.remove('ctl')"); await S("skip")
     ok("Skip-Knopf zu sehen",await p.locator(".ytp-skipbtn.show").is_visible()); await k("Enter",w=500); t=await P("player.video.currentTime"); ok("OK ueberspringt",59<t<64,t)
     # Kapitelname
-    await k("ArrowDown"); await p.wait_for_timeout(400); t=await p.locator(".tvb-tm .ytp-chap").inner_text(); ok("Kapitel in der Leiste","Abfahrt" in t or len(t)>2,t); await S("bar")
+    await k("ArrowDown"); await p.wait_for_timeout(400); t=await p.locator(".tvb-tm .ytp-chap").inner_text(); ok("Kapitel in der Leiste","Abfahrt" in t or len(t)>2,t); r=await p.evaluate("(()=>{const h=document.querySelector('.tvb-h'),[a,b]=[...h.children].map(x=>x.getBoundingClientRect());return [a.left-b.left,b.top-a.bottom]})()"); ok("Kanal steht unter dem Titel",abs(r[0])<1 and r[1]>=0,r); await S("bar")
     # Details
     await k("ArrowDown",w=900); await p.wait_for_timeout(1200); T=await tabs(); print("  Tabs",T); ok("alle Reiter",all(x in T for x in ("Chat-Wiedergabe","Kommentare","Kapitel","Transkript")),T)
     ok("Zahl der Dislikes",await p.locator("#tvd .dc").inner_text()=="37"); ok("Haken am Kanal",await p.locator("#tvd .w-ch .vf").count()==1); ok("Hashtags",await p.locator("#tvd .tg").count()==2); await S("info")

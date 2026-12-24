@@ -50,7 +50,7 @@ export function filterDialog(groups, f, views, rules, go) {
   let now = f;
   const G = [...Object.entries(groups).map(([k, [t, o]]) => [k, t, k === "features" ? o.filter(([v]) => !NOT_HERE.includes(v) || f.features.includes(v)) : o]), ["min_views", ...views]];
   const on = (k, v) => (k === "features" ? now.features.includes(v) : String(now[k]) === v);
-  const { box, close } = dialog(`<div class="tvb-h"><b>${$t("{0} 필터{1}", "", "").trim()}</b><button class="x" data-close aria-label="${$t("닫기")}">${icon("close")}</button></div>
+  const { box, close } = dialog(`<div class="dlg-h"><b>${$t("{0} 필터{1}", "", "").trim()}</b><button class="x" data-close aria-label="${$t("닫기")}">${icon("close")}</button></div>
     <div class="tf">${G.map(([k, t, o]) => `<div class="tf-r"><h4>${t}</h4><div class="tf-c">${o.map(([v, l]) => `<button class="chip" data-k="${k}" data-v="${v}">${l}</button>`).join("")}</div></div>`).join("")}</div>
     <div class="tf-b"><button class="pill go">${$t("적용")}</button><button class="pill ghost reset">${$t("처음대로")}</button></div>`,
   { cls: "tvwide", onClose: () => $(".filt")?.focus({ preventScroll: true }) });

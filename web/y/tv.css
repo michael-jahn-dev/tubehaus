@@ -505,8 +505,8 @@ html.tv #popup .nt-av img { width: calc(56 * var(--u)); height: calc(56 * var(--
 html.tv body.railopen #mguide, html.tv #mguide:hover { width: calc(430 * var(--u)); }
 /* ------------------------------------------------ large dialogs in the middle: notifications, the filters of a search */
 html.tv #modal .dlg.tvwide { zoom: 1; box-sizing: border-box; width: calc(1240 * var(--u)); max-width: none; max-height: calc(940 * var(--u)); padding: calc(40 * var(--u)) calc(44 * var(--u)); border-radius: calc(32 * var(--u)); display: flex; flex-direction: column; overflow: hidden; }
-html.tv .tvb-h { flex: none; display: flex; align-items: center; gap: calc(18 * var(--u)); margin-bottom: calc(26 * var(--u)); }
-html.tv .tvb-h > b { flex: 1; font-size: calc(36 * var(--u)); line-height: calc(46 * var(--u)); }
+html.tv .dlg-h { flex: none; display: flex; align-items: center; gap: calc(18 * var(--u)); margin-bottom: calc(26 * var(--u)); }
+html.tv .dlg-h > b { flex: 1; font-size: calc(36 * var(--u)); line-height: calc(46 * var(--u)); }
 html.tv #modal .tvwide .pill { display: inline-flex; align-items: center; gap: calc(12 * var(--u)); height: calc(64 * var(--u)); margin: 0; padding: 0 calc(30 * var(--u)); border-radius: calc(32 * var(--u)); background: var(--chip-h); color: var(--fg); font-size: calc(25 * var(--u)); font-weight: 600; }
 html.tv .tvwide .ic { width: calc(32 * var(--u)); height: calc(32 * var(--u)); }
 html.tv #modal .tvwide .x { width: calc(64 * var(--u)); height: calc(64 * var(--u)); padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: var(--chip); color: var(--fg); }

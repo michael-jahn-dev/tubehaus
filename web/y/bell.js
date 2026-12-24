@@ -15,7 +15,7 @@ export async function bellDialog() {
   let items = [];
   try { items = (await lib("feed", { ttl: 120000, quiet: true })).items.filter((x) => !x.short).slice(0, 25); } catch { }
   const some = items.some(unread);
-  const { box, close } = dialog(`<div class="tvb-h"><b>${$t("알림")}</b>${some ? `<button class="pill allread">${icon("check")}<span>${$t("모두 읽음으로 표시")}</span></button>` : ""}<button class="x" data-close aria-label="${$t("닫기")}">${icon("close")}</button></div>
+  const { box, close } = dialog(`<div class="dlg-h"><b>${$t("알림")}</b>${some ? `<button class="pill allread">${icon("check")}<span>${$t("모두 읽음으로 표시")}</span></button>` : ""}<button class="x" data-close aria-label="${$t("닫기")}">${icon("close")}</button></div>
     <div class="bl">${items.map((x) => `<a class="bl-it${unread(x) ? " new" : ""}" href="/watch?v=${esc(x.id)}" data-nav data-id="${esc(x.id)}">
       <img class="bl-th" src="${thumb(x.id, "mqdefault")}" alt=""><span class="bl-tx"><b dir="auto">${esc(x.title)}</b>
       <span class="bl-by"><img src="${esc(state.lib.subs[x.authorId]?.thumb || "")}" alt=""><span><bdi>${esc(x.author)}</bdi> · ${ago(x.published)}</span></span></span><i class="dot"></i></a>`).join("") || `<p class="sub">${$t("새 소식이 없어요")}</p>`}</div>`,
