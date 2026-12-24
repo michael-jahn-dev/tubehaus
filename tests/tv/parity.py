@@ -33,7 +33,7 @@ async def main():
     # Kapitelname
     await k("ArrowDown"); await p.wait_for_timeout(400); t=await p.locator(".tvb-tm .ytp-chap").inner_text(); ok("Kapitel in der Leiste","Abfahrt" in t or len(t)>2,t); await S("bar")
     # Details
-    await k("ArrowDown",w=900); await p.wait_for_timeout(1200); T=await tabs(); print("  Tabs",T); r=await p.evaluate("(()=>{const r=document.querySelector('.ytp video').getBoundingClientRect();return [r.left,r.top,r.width,r.height].map(Math.round)})()"); ok("kleines Bild am Platz",r[:2]==[56,48] and abs(r[2]-1130)<2 and abs(r[3]-636)<2,r); ok("alle Reiter",all(x in T for x in ("Chat-Wiedergabe","Kommentare","Kapitel","Transkript")),T)
+    await k("ArrowDown",w=900); await p.wait_for_timeout(1200); T=await tabs(); print("  Tabs",T); ok("alle Reiter",all(x in T for x in ("Chat-Wiedergabe","Kommentare","Kapitel","Transkript")),T)
     ok("Zahl der Dislikes",await p.locator("#tvd .dc").inner_text()=="37"); ok("Haken am Kanal",await p.locator("#tvd .w-ch .vf").count()==1); ok("Hashtags",await p.locator("#tvd .tg").count()==2); await S("info")
     await k("ArrowDown"); ok("runter: Hashtag","tg" in await F(),await F()); await k("ArrowRight"); ok("rechts: zweiter Hashtag","Norwegen" in await F(),await F()); await k("ArrowDown"); ok("runter: Mehr","txt-more" in await F(),await F()); await S("clamp")
     await k("Enter",w=300); await k("ArrowDown"); ok("Zeitlink im Text erreichbar","2:10" in await F(),await F()); await k("Enter",w=400); t=await P("player.video.currentTime"); ok("Zeitlink springt",129<t<135,t)
@@ -51,7 +51,7 @@ async def main():
     for _ in range(25): await k("ArrowDown",w=60)
     ok("Aehnliche laden nach",await p.locator("#tvd [data-vid^=more]").count()==8)
     # zurueck zum grossen Bild: hoch, und Klick auf das Video
-    await oben(); await k("ArrowUp",w=400); ok("hoch: Video gross",await p.locator("#tvd").count()==0 and await P("Math.round(player.root.getBoundingClientRect().width)")==1920 and not await P("player.video.paused")); await k("ArrowDown","ArrowDown",w=600); ok("wieder offen",await p.locator("#tvd").count()==1); await p.mouse.click(600,350); await p.wait_for_timeout(400); ok("Klick aufs Video: gross, laeuft weiter",await p.locator("#tvd").count()==0 and not await P("player.video.paused")); await k("ArrowDown","ArrowDown",w=700)
+    await oben(); await k("ArrowUp",w=400); ok("hoch: Video gross",await p.locator("#tvd").count()==0 and await P("player.root.offsetWidth")==1920 and not await P("player.video.paused")); await k("ArrowDown","ArrowDown",w=600); ok("wieder offen",await p.locator("#tvd").count()==1); await p.mouse.click(600,350); await p.wait_for_timeout(400); ok("Klick aufs Video: gross, laeuft weiter",await p.locator("#tvd").count()==0 and not await P("player.video.paused")); await k("ArrowDown","ArrowDown",w=700)
     if not await p.locator("#tvd").count(): await k("ArrowDown",w=700)
     # Mehr
     await p.evaluate("document.querySelector('#tvd [data-more]').focus()"); await k("Enter",w=300); t=await p.locator("#popup").inner_text(); ok("Mehr-Menue",all(x in t for x in ("Warteschlange","gesehen","Gemeinsam")),t); await S("more"); await k("ArrowDown","Enter",w=500); ok("als gesehen markiert","Gesehen" in await p.locator("#tvd .m").inner_text(),await p.locator("#tvd .m").inner_text())

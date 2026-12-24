@@ -60,9 +60,9 @@ async def main():
     print("  nach Dialog:",await F())
     await p.focus("#tvd [data-tab=chapters]"); await k("Enter"); await p.wait_for_timeout(250); await k("ArrowDown","ArrowDown"); await S("chapters"); await k("Enter"); await p.wait_for_timeout(300); ok("Kapitel springt",abs(await P("player.video.currentTime")-130)<4,await P("player.video.currentTime"))
     await p.focus("#tvd [data-tab=related]"); await k("Enter"); await p.wait_for_timeout(250); await k("ArrowDown","ArrowDown"); await p.wait_for_timeout(300); await S("related")
-    await k("Escape"); await p.wait_for_timeout(300); ok("Zurück: Video groß",await p.locator("#tvd").count()==0 and await P("Math.round(player.root.getBoundingClientRect().width)")==1920); ok("noch auf Videoseite","/watch" in p.url)
+    await k("Escape"); await p.wait_for_timeout(300); ok("Zurück: Video groß",await p.locator("#tvd").count()==0 and await P("player.root.offsetWidth")==1920); ok("noch auf Videoseite","/watch" in p.url)
     await k("ArrowDown","ArrowDown"); await p.wait_for_timeout(300); await p.focus("#tvd [data-tab=related]"); await k("Enter"); await p.wait_for_timeout(250); await k("ArrowDown","Enter"); await p.wait_for_timeout(3000)
-    ok("ähnliches Video",("vid00000003" not in p.url) and "/watch" in p.url and await p.locator("#tvd").count()==0,p.url); ok("spielt groß",await P("Math.round(player.root.getBoundingClientRect().width)")==1920)
+    ok("ähnliches Video",("vid00000003" not in p.url) and "/watch" in p.url and await p.locator("#tvd").count()==0,p.url); ok("spielt groß",await P("player.root.offsetWidth")==1920)
     await k("Escape"); await p.wait_for_timeout(2500); print("  zurück:",p.url); await k("Escape"); await p.wait_for_timeout(1500); ok("zurück zur Liste",p.url.rstrip("/")==O,p.url)
     # PC
     c=await ctx(b,1440,900); p=await pg(c); await p.goto(O+"/"); await login(p,"mija"); await p.goto(O+"/feed/subscriptions"); await p.wait_for_timeout(1500); await p.click(".card[data-vid=vid00000003] .th"); await p.wait_for_timeout(3000); ok("PC: alte Leiste",await p.locator(".ytp-bar .b-play").is_visible() and await p.locator(".tvb").count()==0); await p.screenshot(path=SHOT+"p_pc.png")
