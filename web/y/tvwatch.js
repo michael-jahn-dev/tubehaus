@@ -4,7 +4,7 @@
 import { $t, LOCALE } from "./i18n.js";
 import { $, $$, esc, icon, settings, fmtTime, fmtViews, fmtCount, ago, epoch, exactTime, pickThumb, safeHtml, linkify, parseT, PUBLIC, KEEP } from "./util.js";
 import { NO_SPEED } from "./player.js";
-import { player, state, card, avatar, subBtn, saveDialog, downloadDialog, fillProgress, popup, mi, queue, isWatched, setWatched, hasPos, ensurePos, syncWatchedMenuItem } from "./core.js";
+import { player, state, card, navigate, avatar, subBtn, saveDialog, downloadDialog, fillProgress, popup, mi, queue, isWatched, setWatched, hasPos, ensurePos, syncWatchedMenuItem } from "./core.js";
 import { W, vote, fillOwner, renderComments, relatedCards, relatedMore, renderPlaylistPanel, transcriptInto, renderChat } from "./watch.js";
 import { partyBox, partyMenu } from "./party.js";
 
@@ -287,7 +287,17 @@ function fill(p, k) {
     const text = i.descriptionHtml ? safeHtml(i.descriptionHtml.replace(/\n/g, "<br>")) : linkify(i.description || "");
     const tags = (i.keywords || []).slice(0, 3).map((k) => `<a class="tg" data-i href="/results?search_query=${encodeURIComponent(k)}" data-nav dir="auto">#${esc(k.replace(/\s+/g, ""))}</a>`).join("");
     lend(true);
-    p.innerHTML = `${tags ? `<div class="tgs">${tags}</div>` : ""}<div class="txt" data-i tabindex="-1">${pub ? `<p class="dt" title="${esc(exactTime(i.published))}">${esc(pub)}</p>` : ""}${text.trim() || esc($t("설명이 없어요"))}</div><div class="gl-place"></div>`;
+    p.innerHTML = `${tags ? `<div class="tgs">${tags}</div>` : ""}<div class="txt" data-i tabindex="-1">${pub ? `<p class="dt" title="${esc(exactTime(i.published))}">${esc(pub)}</p>` : ""}${text.trim() || esc($t("설명이 없어요"))}</div><button class="txt-more">${$t("더 보기")}</button><div class="gl-place"></div>`;
+    // folded as on the ordinary page, so what comes after it is in sight; a short one is shown whole
+    const txt = $(".txt", p), more = $(".txt-more", p);
+    txt.classList.add("clamp");
+    if (txt.scrollHeight < txt.clientHeight + 40) { txt.classList.remove("clamp"); more.remove(); }
+    more.onclick = () => {
+      const shut = txt.classList.toggle("clamp");
+      more.textContent = $t(shut ? "더 보기" : "접기");
+      D.at = -1;
+      if (shut) go(more); else { txt.focus({ preventScroll: true }); txt.scrollIntoView({ block: "start" }); }
+    };
     lend(false);
   }
   if (k === "party") lend(false);
@@ -327,7 +337,7 @@ addEventListener("watchinfo", () => {
 });
 
 const ITEMS = { comments: ".sortb, .cm", related: ".card .th", list: ".plp-btns button:not(.cl), .plp-it", words: ".tr-pick, .tr-it", chat: ".chat-list", party: "button:not(.py-fold):not(.py-link), input",
-  info: ".tg, .txt, .gl-h, .gl-kw button, .gl-it, .gl-find input" };
+  info: ".tg, .txt:not(.clamp), .txt-more, .gl-h, .gl-kw button, .gl-it, .gl-find input" };
 const items = () => $$(ITEMS[D.tab] || "[data-i]", pane()).filter((x) => x.offsetParent);
 const inside = (a) => { const u = new URL(a.href, location.origin); return u.origin === location.origin && a.target !== "_blank"; };
 const links = (el) => $$("a[href]", el).filter((a) => a.offsetParent && inside(a));
@@ -370,12 +380,13 @@ function detailsKey(dir, ok, repeat) {
   const onVideo = cur === root();
   if (ok) {
     if (repeat) return;
-    if (onVideo) player.toggle();
+    if (onVideo) closeDetails();
     else if (cur.matches(".cm")) openComment(cur);
     else if (D.el.contains(cur) && !cur.matches(".txt, .chat-list, input")) cur.click();
     return;
   }
   if (onVideo) {
+    if (dir === "up" && !repeat) closeDetails();
     if (dir === "down") go(D.side && L.includes(D.side) ? D.side : L[1] || L[0]);
     if (dir === "right") go(tabBtn());
     return;
@@ -385,13 +396,14 @@ function detailsKey(dir, ok, repeat) {
     D.side = cur;
     if (dir === "left") go(L[li - 1]);
     if (dir === "right") go(L[li + 1] || tabBtn());
-    if (dir === "up") root().focus({ preventScroll: true });
+    if (dir === "up" && !repeat) closeDetails();     // the way they were opened, back
     return;
   }
   const toLeft = () => go(D.side && L.includes(D.side) ? D.side : L[L.length - 1]);
   const ti = T.indexOf(cur);
   if (ti >= 0) {
     if (dir === "down") { clearTimeout(tabTimer); if (cur.dataset.tab !== D.tab) showTab(cur.dataset.tab); D.at = -1; const I = items(); go((D.tab === "list" && I.find((x) => x.matches(".cur"))) || (D.tab === "comments" && I.find((x) => x.matches(".cm"))) || (D.tab === "words" && I.find((x) => x.matches(".cur"))) || I[0]); return; }
+    if (dir === "up") { if (!repeat) closeDetails(); return; }    // held to scroll up, it stops here
     if (dir === "left" && !ti) return toLeft();
     const n = dir === "left" ? T[ti - 1] : dir === "right" ? T[ti + 1] : null;
     if (!n) return;
@@ -502,18 +514,31 @@ function showRecs() {
   e.querySelector(".card .th").focus({ preventScroll: true });
   return true;
 }
-/** Back at the end: not the announced video, then not the others either (the picture and the bar), then away */
+/** Back at the end leaves the video at once, for the page it was opened from; true when there was one */
 export function endBack() {
-  const e = root().querySelector(".ytp-end.show");
-  if (!e || D) return false;
-  const c = e.querySelector(".cancel");
-  if (c) c.click();
-  else { player.hideEnd(); root().focus({ preventScroll: true }); showBar(); }
+  if (!root().querySelector(".ytp-end.show") || D) return false;
+  player.hideEnd();                                      // the countdown with it
+  if (history.state?.k && history.state.k !== "first") history.back(); else navigate("/", { replace: true });
   return true;
 }
 
 export function initTvWatch() {
   buildBar();
+  // the small picture beside the details, pressed with the pointer: large again, not paused
+  root().addEventListener("click", (e) => {
+    if (!D || e.target.closest(".ytp-bottom, .ytp-menu, .ytp-err, .ytp-end, .ytp-skipbtn")) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    closeDetails();
+  }, true);
+  // what is chosen at the end takes the place of the ended one, so Back leads to the page before
+  root().querySelector(".ytp-end").addEventListener("click", (e) => {
+    const a = e.target.closest(".tve a[href]");
+    if (!a) return;
+    e.preventDefault();
+    e.stopPropagation();
+    navigate(a.getAttribute("href"), { replace: true });
+  });
   player.on.chapters = () => { openDetails(); if (D && player.chapters.length) { showTab("chapters"); go(tabBtn()); } };
   const showEnd = player.showEnd.bind(player);
   player.showEnd = (next, s, onGo, onCancel) => {

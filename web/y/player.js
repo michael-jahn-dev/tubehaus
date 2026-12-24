@@ -1288,7 +1288,8 @@ export class Player {
       const auds = this.audioOpts();
       const sleepTxt = this.sleepAt === -1 ? $t("동영상 끝날 때") : this.sleepAt ? $t("{0}분", Math.ceil((this.sleepAt - Date.now()) / 60000)) : $t("사용 안함");
       return [
-        tog("ambient", "ambient", $t("앰비언트 모드"), settings.ambient),
+        // the glow is behind the video: on a TV that fills the screen there is nothing of it to see
+        document.documentElement.classList.contains("tv") ? "" : tog("ambient", "ambient", $t("앰비언트 모드"), settings.ambient),
         caps.length ? row("go:cc", "cc", `${$t("자막 ({0})", caps.length)}`, this.capTrack ? esc(this.capTrack.label) : $t("사용 안함")) : "",
         NO_SPEED ? "" : row("go:speed", "speed", $t("재생 속도"), v.playbackRate === 1 ? $t("표준") : v.playbackRate + ""),
         this.native || (this.live && !this.tracks().length) ? "" : row("go:quality", "tune", $t("화질"), this.qLabel(t)),
@@ -1624,6 +1625,7 @@ export class Player {
 
   // ------------------------------------------------------------ ambient mode (video colours glowing behind it)
   ambientTo(canvas) {
+    if (document.documentElement.classList.contains("tv")) return;
     this.ambCanvas = canvas;
     if (this.ambT) return;
     this.ambT = setInterval(() => {

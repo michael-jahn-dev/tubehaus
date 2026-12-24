@@ -110,6 +110,9 @@ export async function glance(box, info) {
   </section>`;
   dispatchEvent(new Event("glance"));
   const sec = $(".glance", box), input = $(".gl-find input", box), hits = $(".gl-hits", box);
+  // a remote: what a press brought up may be below the edge, so the choice goes there (the box itself would open the keyboard)
+  const tv = document.documentElement.classList.contains("tv");
+  const show = (x) => { if (x) { if (x !== input) x.focus({ preventScroll: true }); x.scrollIntoView({ block: "center" }); } };
   const find = () => {
     const q = input.value.trim().toLowerCase();
     if (q.length < 2) { hits.innerHTML = ""; return; }
@@ -125,8 +128,12 @@ export async function glance(box, info) {
     if (it) return seek(+it.dataset.s);
     const kw = e.target.closest("[data-kw]");
     if (kw) { sec.classList.add("open"); $(".gl-more", sec).textContent = $t("접기"); input.value = kw.dataset.kw; find();
-      if (!document.documentElement.classList.contains("tv")) input.focus();      // there it would open the keyboard
+      if (tv) show($(".gl-it", hits)); else input.focus();
       return; }
-    if (e.target.closest(".gl-h")) { const o = sec.classList.toggle("open"); $(".gl-more", sec).textContent = o ? $t("접기") : $t("더 보기"); }
+    if (e.target.closest(".gl-h")) {
+      const o = sec.classList.toggle("open");
+      $(".gl-more", sec).textContent = o ? $t("접기") : $t("더 보기");
+      if (o && tv) show($(".gl-it.gl-x, .gl-mo.gl-x .gl-it", sec) || input);
+    }
   });
 }

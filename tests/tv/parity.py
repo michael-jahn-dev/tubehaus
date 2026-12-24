@@ -35,11 +35,11 @@ async def main():
     # Details
     await k("ArrowDown",w=900); await p.wait_for_timeout(1200); T=await tabs(); print("  Tabs",T); ok("alle Reiter",all(x in T for x in ("Chat-Wiedergabe","Kommentare","Kapitel","Transkript")),T)
     ok("Zahl der Dislikes",await p.locator("#tvd .dc").inner_text()=="37"); ok("Haken am Kanal",await p.locator("#tvd .w-ch .vf").count()==1); ok("Hashtags",await p.locator("#tvd .tg").count()==2); await S("info")
-    await k("ArrowDown"); ok("runter: Hashtag","tg" in await F(),await F()); await k("ArrowRight"); ok("rechts: zweiter Hashtag","Norwegen" in await F(),await F()); await k("ArrowDown"); ok("runter: Text","txt" in await F(),await F())
-    await k("ArrowDown"); ok("Zeitlink im Text erreichbar","2:10" in await F(),await F()); await k("Enter",w=400); t=await P("player.video.currentTime"); ok("Zeitlink springt",129<t<135,t)
+    await k("ArrowDown"); ok("runter: Hashtag","tg" in await F(),await F()); await k("ArrowRight"); ok("rechts: zweiter Hashtag","Norwegen" in await F(),await F()); await k("ArrowDown"); ok("runter: Mehr","txt-more" in await F(),await F()); await S("clamp")
+    await k("Enter",w=300); await k("ArrowDown"); ok("Zeitlink im Text erreichbar","2:10" in await F(),await F()); await k("Enter",w=400); t=await P("player.video.currentTime"); ok("Zeitlink springt",129<t<135,t)
     seen=[]
     for _ in range(30): await k("ArrowDown",w=60); seen.append(await F())
-    ok("Kanallink im Text erreichbar",any("Bergzeit" in x for x in seen)); ok("Auf einen Blick erreichbar",any("gl-" in x or "chip" in x for x in seen),seen[-6:]); await S("glance"); await oben(); ok("hoch bis zu den Reitern",await p.evaluate("!!document.activeElement.closest('.tvd-tabs')"),await F())
+    ok("Kanallink im Text erreichbar",any("Bergzeit" in x for x in seen)); ok("Auf einen Blick erreichbar",any("gl-" in x or "chip" in x for x in seen),seen[-6:]); await S("glance"); await p.evaluate("document.querySelector('#tvd .gl-h').focus()"); await k("Enter",w=300); ok("Mehr: Neues gewaehlt und zu sehen","gl-it" in await F() and await p.evaluate("(()=>{const r=document.activeElement.getBoundingClientRect();return r.top>90&&r.bottom<1040})()"),await F()); await S("glmore"); await p.evaluate("document.querySelector('#tvd .gl-kw button').focus()"); await k("Enter",w=300); ok("Stichwort: Treffer gewaehlt und zu sehen",await p.evaluate("(()=>{const a=document.activeElement,r=a.getBoundingClientRect();return !!a.closest('.gl-hits')&&r.top>90&&r.bottom<1040})()"),await F()); await S("glkw"); t=await P("player.video.currentTime"); await k("ArrowDown","Enter",w=400); ok("Treffer springt",abs(await P("player.video.currentTime")-t)>3); await oben(); ok("hoch bis zu den Reitern",await p.evaluate("!!document.activeElement.closest('.tvd-tabs')"),await F())
     ok("Transkript",await tab("Transkript")); await p.wait_for_timeout(600); await k("ArrowDown"); await S("words"); n=await p.locator("#tvd .tr-it").count(); ok("Zeilen",n==64,n); await oben(); await k("ArrowDown"); 
     for _ in range(40):
         if "tr-pick" in await F(): break
@@ -50,6 +50,9 @@ async def main():
     ok("Aehnliche",await tab("Ähnliche Videos")); await p.wait_for_timeout(500); await k("ArrowDown"); 
     for _ in range(25): await k("ArrowDown",w=60)
     ok("Aehnliche laden nach",await p.locator("#tvd [data-vid^=more]").count()==8)
+    # zurueck zum grossen Bild: hoch, und Klick auf das Video
+    await oben(); await k("ArrowUp",w=400); ok("hoch: Video gross",await p.locator("#tvd").count()==0 and await P("player.root.offsetWidth")==1920 and not await P("player.video.paused")); await k("ArrowDown","ArrowDown",w=600); ok("wieder offen",await p.locator("#tvd").count()==1); await p.mouse.click(600,350); await p.wait_for_timeout(400); ok("Klick aufs Video: gross, laeuft weiter",await p.locator("#tvd").count()==0 and not await P("player.video.paused")); await k("ArrowDown","ArrowDown",w=700)
+    if not await p.locator("#tvd").count(): await k("ArrowDown",w=700)
     # Mehr
     await p.evaluate("document.querySelector('#tvd [data-more]').focus()"); await k("Enter",w=300); t=await p.locator("#popup").inner_text(); ok("Mehr-Menue",all(x in t for x in ("Warteschlange","gesehen","Gemeinsam")),t); await S("more"); await k("ArrowDown","Enter",w=500); ok("als gesehen markiert","Gesehen" in await p.locator("#tvd .m").inner_text(),await p.locator("#tvd .m").inner_text())
     # Gemeinsam
@@ -75,8 +78,12 @@ async def main():
     async def ende(u):
         await p.goto(O+u); await p.wait_for_timeout(3800); await P("player.play()"); await P("player.video.currentTime=player.video.duration-1.2"); await p.wait_for_timeout(2600)
     await ende("/watch?v=vid00000003"); await S("end"); ok("Ende mit Countdown und vier Empfehlungen",await p.locator(".ytp-end.show .go").count()==1 and await p.locator(".ytp-end .card").count()==4); await k("ArrowDown"); ok("runter: Empfehlung",(await F()).startswith("vid"),await F()); await k("ArrowUp"); ok("hoch: Knoepfe","go" in await F() or "cancel" in await F(),await F())
-    await k("Escape",w=400); ok("Zurueck: nur noch Empfehlungen",await p.locator(".ytp-end.show .cnt").count()==0 and await p.locator(".ytp-end.show .card").count()==8); await p.wait_for_timeout(8500); ok("kein Weiterspringen","vid00000003" in p.url); await S("recs")
-    await k("Escape",w=400); ok("Zurueck: Bild und Leiste",await p.locator(".ytp-end.show").count()==0 and "vid00000003" in p.url)
+    await k("Tab") if False else await p.evaluate("document.querySelector('.ytp-end .cancel').focus()"); await k("Enter",w=400); ok("Abbrechen: nur noch Empfehlungen",await p.locator(".ytp-end.show .cnt").count()==0 and await p.locator(".ytp-end.show .card").count()==8); await p.wait_for_timeout(8500); ok("kein Weiterspringen","vid00000003" in p.url); await S("recs")
+    # Zurueck am Ende: die Seite vor dem Video, auch nach mehreren Videos hintereinander
+    G=lambda h:p.evaluate(f"import('/y/core.js').then(m=>m.navigate('{h}'))")
+    async def fertig(): await P("player.play()"); await P("player.video.currentTime=player.video.duration-1.2"); await p.wait_for_timeout(2600)
+    await p.goto(O+"/feed/subscriptions"); await p.wait_for_timeout(1500); await G("/watch?v=vid00000003"); await p.wait_for_timeout(3500); await fertig(); await k("Escape",w=1500); ok("Zurueck beim Countdown: Seite davor","/feed/subscriptions" in p.url and await p.locator("#mini.show").count()==0,p.url); await p.wait_for_timeout(8000); ok("und bleibt da","/feed/subscriptions" in p.url,p.url)
+    await G("/watch?v=vid00000003"); await p.wait_for_timeout(3500); await fertig(); await k("Enter",w=3500); u1=p.url; await fertig(); await k("ArrowDown","Enter",w=3500); u2=p.url; ok("zwei weitere Videos","watch" in u1 and "watch" in u2 and u1!=u2,(u1,u2)); await fertig(); await k("Escape",w=1500); ok("Zurueck: trotzdem die Seite davor","/feed/subscriptions" in p.url,p.url)
     await SET("autoplay",False); await ende("/watch?v=vid00000003"); ok("Autoplay aus: Empfehlungen",await p.locator(".ytp-end.show .card").count()==8,await F()); f=(await F()).split("|")[0]; await k("ArrowRight"); g=(await F()).split("|")[0]; ok("rechts: naechste",g!=f and g.startswith("vid"),(f,g)); await k("ArrowDown"); await k("Enter",w=2500); ok("Empfehlung startet","vid00000003" not in p.url and await p.locator(".ytp-end.show").count()==0,p.url)
     await ende("/watch?v=vid00000003&list=WL&index=4"); ok("Playlist, Autoplay aus: Empfehlungen",await p.locator(".ytp-end.show .card").count()==8); await k("ArrowUp"); ok("hoch: Erneut ansehen","again" in await F(),await F()); await k("Enter",w=1200); ok("spielt von vorn",await P("player.video.currentTime")<5 and await p.locator(".ytp-end.show").count()==0); await SET("autoplay",True)
     # Leiste links

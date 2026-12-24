@@ -193,7 +193,8 @@ export function vote(v, list) {
 // the bar's buttons show W.vote, so they vote for W.v (the player may still be loading it)
 player.on.vote = (list) => { if (W.v && player.mode !== "shorts") vote(W.v, list); };
 function goWatch(href) {
-  if (state.route === "watch") navigate(href, { replace: false });
+  // on a TV the one that just ended makes room for the next: Back leads to the page before them all
+  if (state.route === "watch") navigate(href, { replace: player.ended && document.documentElement.classList.contains("tv") });
   else if (player.mode === "mini") { navigate(href); }
   else navigate(href);
 }

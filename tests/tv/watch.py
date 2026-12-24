@@ -36,9 +36,12 @@ async def main():
     await P("(player.__n=player.native,player.__t=player.tracks,player.native=false,player.tracks=()=>[{}],player.hasPrev=true,player.setIcons())"); w=await p.evaluate("(()=>{const b=document.querySelector('.tvb');return [b.scrollWidth,b.clientWidth,[...b.querySelectorAll('button')].filter(x=>x.offsetParent).length]})()"); ok("alle Knöpfe passen",w[0]<=w[1],w); await S("all"); await P("(player.native=player.__n,delete player.tracks,player.hasPrev=false,player.setIcons())")
     await k("ArrowDown"); await p.wait_for_timeout(500); ok("runter: Details",await p.locator("#tvd").count()==1); ok("Video läuft weiter",not await P("player.video.paused")); ok("Fokus Info",await F()=="info",await F()); await S("info")
     await k("ArrowDown"); y=[]
+    if "txt-more" in await p.evaluate("document.activeElement.className"): await k("Enter")
     for _ in range(4): await k("ArrowDown"); y.append(await p.evaluate("document.querySelector('.tvd-p:not([hidden])').scrollTop"))
     ok("Text scrollt",y[-1]>0,y)
-    for _ in range(6): await k("ArrowUp")
+    await p.keyboard.down("ArrowUp")
+    for _ in range(12): await p.keyboard.down("ArrowUp"); await p.wait_for_timeout(60)
+    await p.keyboard.up("ArrowUp"); ok("gehalten: Details bleiben offen",await p.locator("#tvd").count()==1)
     ok("zurück zum Reiter",await F()=="info",await F())
     await k("ArrowRight"); await p.wait_for_timeout(900); ok("Kommentare da",await p.locator("#tvd .cm").count()==20,await p.locator("#tvd .cm").count()); await k("ArrowDown"); await S("comments")
     await k("Enter"); await p.wait_for_timeout(500); ok("Antworten auf",await p.locator("#tvd .replies .cm").count()==3,await p.locator("#tvd .replies .cm").count()); await k("ArrowDown"); ok("Fokus Antwort","reply" in await F()); await S("replies"); await k("ArrowUp","Enter")
