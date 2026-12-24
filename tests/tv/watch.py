@@ -52,7 +52,7 @@ async def main():
     seq=[]
     for _ in range(5): seq.append(await F()); await k("ArrowLeft")
     seq.append(await F()); print("  Reihe links",seq)
-    await k("ArrowRight"); ok("Abo-Knopf",await F()=="sub",await F()); await S("left"); await k("Enter"); await p.wait_for_timeout(600); print("  Abo:",await p.locator("#tvd .subbtn").inner_text(),await F(),await p.evaluate("document.querySelector(\"#popup\").className+document.querySelector(\"#popup\").innerText")); await S("sub")
+    await k("ArrowUp"); ok("hoch: Kanal",await p.evaluate("document.activeElement.matches('.ch')")); await k("ArrowDown"); ok("Abo-Knopf",await F()=="sub",await F()); await S("left"); await k("Enter"); await p.wait_for_timeout(600); print("  Abo:",await p.locator("#tvd .subbtn").inner_text(),await F(),await p.evaluate("document.querySelector(\"#popup\").className+document.querySelector(\"#popup\").innerText")); await S("sub")
     await k("Escape"); ok("Rückfrage zu, Details offen",await p.locator("#popup.show").count()==0 and await p.locator("#tvd").count()==1); print("  Fokus danach",await F())
     await k("ArrowRight","Enter"); await p.wait_for_timeout(300); ok("Mag ich",await p.locator("#tvd [data-vote=likes].on").count()==1)
     await k("ArrowRight","ArrowRight","Enter"); await p.wait_for_timeout(500); ok("Speichern-Dialog",await p.locator("#modal.show").count()==1); await S("save"); await k("Escape"); ok("nur Dialog zu",await p.locator("#modal.show").count()==0 and await p.locator("#tvd").count()==1)

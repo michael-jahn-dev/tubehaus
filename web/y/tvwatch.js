@@ -146,11 +146,11 @@ const left = () => {
   const when = epoch(i.published) ? `${i.liveNow ? $t("실시간 스트리밍 시작: ") : ""}${esc(ago(i.published))}` : esc(i.publishedText || "");
   return `<h1 dir="auto">${titleHtml(i)}</h1>
     <div class="m">${[i.liveNow ? $t("{0}명 시청 중", fmtCount(i.viewCount)) : fmtViews(i.viewCount), when, isWatched(v.id) ? `${icon("check")}${$t("시청함")}` : ""].filter(Boolean).join(" · ")}</div>
-    <div class="w-owner"><a href="/channel/${esc(i.authorId)}" data-nav class="ch" data-l>${avatar(av, "md")}<span class="w-ch"><b dir="auto">${esc(i.author)}${i.authorVerified ? icon("verified", "vf") : ""}</b><span class="s">${esc(subs)}</span></span></a>
-      ${subBtn(i.authorId, i.author, av)}
+    <div class="w-owner"><a href="/channel/${esc(i.authorId)}" data-nav class="ch" data-l>${avatar(av, "md")}<span class="w-ch"><b dir="auto">${esc(i.author)}${i.authorVerified ? icon("verified", "vf") : ""}</b><span class="s">${esc(subs)}</span></span></a></div>
+    <div class="tvd-b">${subBtn(i.authorId, i.author, av)}
       <button class="b" data-vote="likes" title="${$t("좋아요")}">${icon("like")}<span>${i.likeCount ? fmtCount(i.likeCount) : ""}</span></button>
       <button class="b" data-vote="dislikes" title="${$t("싫어요")}">${icon("dislike")}<span class="dc">${esc(D?.dis || "")}</span></button>
-      <button class="b" data-save title="${$t("저장")}">${icon("save")}</button>
+      <button class="b" data-save>${icon("save")}<span>${$t("저장")}</span></button>
       <button class="b" data-more title="${$t("더 보기")}">${icon("moreh")}</button></div>`;
 };
 const tabList = () => [["info", $t("정보")],
@@ -394,9 +394,14 @@ function detailsKey(dir, ok, repeat) {
   const li = L.indexOf(cur);
   if (li >= 0) {
     D.side = cur;
-    if (dir === "left") go(L[li - 1]);
-    if (dir === "right") go(L[li + 1] || tabBtn());
-    if (dir === "up" && !repeat) closeDetails();     // the way they were opened, back
+    const ch = cur.matches("[data-l]"), first = L[0].matches("[data-l]") ? 1 : 0;     // the channel, and the buttons under it
+    if (dir === "left" && li > first) go(L[li - 1]);
+    if (dir === "right") go((!ch && L[li + 1]) || tabBtn());
+    if (dir === "down" && ch) go(L[1]);
+    if (dir === "up") {
+      if (!ch && first) go(L[0]);
+      else if (!repeat) closeDetails();              // the way they were opened, back
+    }
     return;
   }
   const toLeft = () => go(D.side && L.includes(D.side) ? D.side : L[L.length - 1]);

@@ -265,6 +265,23 @@ export function initTV() {
     scrollBy({ top: Math.sign(d) * Math.max(Math.abs(d), innerHeight * 0.22), behavior: "auto" });
   }, { passive: false });
 
+  // the pointer of an LG remote: held on a video, it opens the menu as a held OK does; letting go then opens nothing
+  let press = null, drop = false;
+  addEventListener("pointerdown", (e) => {
+    drop = false;
+    clearTimeout(press?.t);
+    press = null;
+    const card = e.button === 0 && e.target.closest?.(".card[data-vid]");
+    if (!card || card.closest(".ytp-end")) return;
+    press = { x: e.clientX, y: e.clientY, t: setTimeout(() => { press = null; if (card.isConnected) drop = openCardMenu(card); }, 450) };
+  }, true);
+  const letGo = () => { clearTimeout(press?.t); press = null; };
+  addEventListener("pointerup", letGo, true);
+  addEventListener("pointercancel", letGo, true);
+  // a hand is never still, but moving on is not holding (nor dragging the picture away)
+  addEventListener("pointermove", (e) => { if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > innerWidth / 40) letGo(); }, true);
+  addEventListener("dragstart", (e) => { if (e.target.closest?.(".card")) e.preventDefault(); }, true);
+  addEventListener("click", (e) => { if (drop) { drop = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   let holdTimer = 0, holdEl = null, holdOpened = false;
   const clearHold = () => { clearTimeout(holdTimer); holdTimer = 0; holdEl = null; holdOpened = false; };
   addEventListener("blur", (e) => { if (e.target === window || !holdOpened) clearHold(); }, true);

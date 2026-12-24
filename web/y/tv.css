@@ -60,6 +60,9 @@ html.tv body.tvdet .ytp .ytp-caption { bottom: 4% !important; }
 .tvd-l .w-ch { display: block; min-width: 0; margin: 0 0 0 calc(18 * var(--u)); }
 .tvd-l .w-ch b { display: block; font-size: calc(28 * var(--u)); line-height: calc(36 * var(--u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tvd-l .w-ch .s { display: block; font-size: calc(22 * var(--u)); line-height: calc(30 * var(--u)); color: var(--fg2); }
+.tvd-b { display: flex; align-items: center; margin-top: calc(22 * var(--u)); }
+.tvd-l .ch { flex: 0 1 auto; margin-right: 0; padding-right: calc(28 * var(--u)); }
+#tvd .tvd-b > :first-child { margin-left: 0 !important; }
 .tvd-l button { flex: none; height: calc(72 * var(--u)) !important; min-width: calc(72 * var(--u)); padding: 0 calc(26 * var(--u)) !important; margin: 0 0 0 calc(14 * var(--u)) !important; border: 0; border-radius: calc(36 * var(--u)) !important; background: var(--chip); color: var(--fg); display: flex; align-items: center; justify-content: center; font: inherit; font-size: calc(25 * var(--u)) !important; font-weight: 600; }
 .tvd-l button .ic { width: calc(36 * var(--u)); height: calc(36 * var(--u)); }
 .tvd-l button .ic + span:not(:empty) { margin-left: calc(12 * var(--u)); }

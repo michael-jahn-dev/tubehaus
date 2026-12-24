@@ -34,7 +34,7 @@ async def main():
     await k("ArrowDown"); await p.wait_for_timeout(400); t=await p.locator(".tvb-tm .ytp-chap").inner_text(); ok("Kapitel in der Leiste","Abfahrt" in t or len(t)>2,t); r=await p.evaluate("(()=>{const h=document.querySelector('.tvb-h'),[a,b]=[...h.children].map(x=>x.getBoundingClientRect());return [a.left-b.left,b.top-a.bottom]})()"); ok("Kanal steht unter dem Titel",abs(r[0])<1 and r[1]>=0,r); await S("bar")
     # Details
     await k("ArrowDown",w=900); await p.wait_for_timeout(1200); T=await tabs(); print("  Tabs",T); ok("alle Reiter",all(x in T for x in ("Chat-Wiedergabe","Kommentare","Kapitel","Transkript")),T)
-    ok("Zahl der Dislikes",await p.locator("#tvd .dc").inner_text()=="37"); ok("Haken am Kanal",await p.locator("#tvd .w-ch .vf").count()==1); ok("Hashtags",await p.locator("#tvd .tg").count()==2); await S("info")
+    await p.evaluate("(()=>{document.querySelector('#tvd .w-ch b').firstChild.textContent='HSU - Harder Styles United Official Channel';document.querySelector('#tvd h1').textContent='Ein sehr langer Titel, der ganz sicher zwei Zeilen braucht, weil er alles schon im Titel verraten will'})()"); r=await p.evaluate("(()=>{const b=document.querySelector('#tvd .w-ch b'),x=document.querySelector('.tvd-b').getBoundingClientRect(),l=[...document.querySelectorAll('.tvd-b > *')].pop().getBoundingClientRect();return [b.scrollWidth-b.clientWidth,innerHeight-x.bottom,1186-l.right]})()"); ok("langer Kanalname ganz zu sehen, Knoepfe passen",r[0]<=0 and r[1]>20 and r[2]>=-1,r); await S("lang"); ok("Zahl der Dislikes",await p.locator("#tvd .dc").inner_text()=="37"); ok("Haken am Kanal",await p.locator("#tvd .w-ch .vf").count()==1); ok("Hashtags",await p.locator("#tvd .tg").count()==2); await S("info")
     await k("ArrowDown"); ok("runter: Hashtag","tg" in await F(),await F()); await k("ArrowRight"); ok("rechts: zweiter Hashtag","Norwegen" in await F(),await F()); await k("ArrowDown"); ok("runter: Mehr","txt-more" in await F(),await F()); await S("clamp")
     await k("Enter",w=300); await k("ArrowDown"); ok("Zeitlink im Text erreichbar","2:10" in await F(),await F()); await k("Enter",w=400); t=await P("player.video.currentTime"); ok("Zeitlink springt",129<t<135,t)
     seen=[]
@@ -98,6 +98,14 @@ async def main():
         if "bl-it" not in await F(): break
         await k("ArrowUp",w=60)
     ok("hoch: Knoepfe","allread" in await F() or (await F()).split("|")[-1]=="x",await F()); await p.evaluate("document.querySelector('.allread').focus()"); await k("Enter",w=700); ok("alle gelesen",await p.locator(".bl .new").count()==0 and await B()=="",await B()); await k("Escape"); ok("zu, zurueck zur Glocke",await p.locator("#modal.show").count()==0 and "bell" in await F(),await F())
+    # Zeiger: gehalten oeffnet das Menue, kurz geklickt das Video
+    async def halten(x,y,ms,dx=0):
+        await p.mouse.move(x,y); await p.mouse.down(); await p.wait_for_timeout(ms//2); await p.mouse.move(x+dx,y+4); await p.wait_for_timeout(ms//2); await p.mouse.up(); await p.wait_for_timeout(500)
+    await p.goto(O+"/feed/subscriptions"); await p.wait_for_timeout(2500); r=await p.evaluate("(()=>{const r=document.querySelectorAll('#page .card[data-vid] .th')[1].getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()")
+    await halten(*r,900,dx=12); ok("Zeiger gehalten: Menue, kein Video",await p.locator("#popup.show .mi").count()>2 and "/feed/subscriptions" in p.url,p.url); await S("hold"); await p.locator('#popup [data-a="queue"]').click(); await p.wait_for_timeout(400); ok("Eintrag anklickbar",await p.locator("#popup.show").count()==0 and "/feed/subscriptions" in p.url)
+    await halten(*r,500,dx=200); await p.wait_for_timeout(500); ok("weggezogen: kein Menue",await p.locator("#popup.show").count()==0); 
+    if "/feed/subscriptions" not in p.url: await p.goto(O+"/feed/subscriptions"); await p.wait_for_timeout(2500)
+    await halten(*r,900); await p.keyboard.press("Escape"); await p.wait_for_timeout(300); await p.mouse.click(*r); await p.wait_for_timeout(1500); ok("kurzer Klick danach: Video","/watch" in p.url,p.url)
     # Trends wie die anderen Listen
     await p.goto(O+"/feed/trending"); await p.wait_for_timeout(2500); await S("trends"); r=await p.evaluate("[...document.querySelectorAll('.rank .th')].slice(0,3).map(x=>Math.round(x.getBoundingClientRect().top))"); ok("Trends: drei in einer Reihe",len(r)==3 and max(r)-min(r)<9,r)
     # Suche: Begriff aendern, Filter
