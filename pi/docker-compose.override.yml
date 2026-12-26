@@ -1,0 +1,13 @@
+# Eigene Fassung (Kontowechsel, TV-Oberfläche) über die Images 3.1.1 legen, ohne neu zu bauen.
+# Liegt auf dem Pi unter ~/tubehaus/, docker compose liest sie von selbst mit.
+# Zurück zum Original: diese Datei umbenennen, dann docker compose up -d.
+# Vor einem Update der Images entfernen: Die Dateien passen nur zu 3.1.1.
+services:
+  tubehaus-web:
+    image: ghcr.io/biolend83/tubehaus-web:3.1.1
+    volumes:
+      - ./fork/web:/srv/web:ro
+  tubehaus:
+    image: ghcr.io/biolend83/tubehaus:3.1.1
+    volumes:
+      - ./fork/server:/app/server:ro

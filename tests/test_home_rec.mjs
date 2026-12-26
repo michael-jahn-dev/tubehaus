@@ -190,6 +190,7 @@ const player = {
 const controls = {
   W, settings, matchesLanguage, videoVisible, player, queue: { get: () => queued }, normVideo: (v) => v,
   sessionStorage: { getItem: () => null }, syncMiniBtns: () => refreshed++,
+  document: { documentElement: { classList: { contains: () => false } } }, dispatchEvent() {}, Event,
   addEventListener: (name, fn) => {
     if (name === "settings") change = fn;
     if (name === "queuechange") queueChange = fn;

@@ -146,9 +146,11 @@ function serverCookie() {
 }
 serverCookie();
 addEventListener("settings", (e) => { if (e.detail === "streamServer") { serverCookie(); dropCache("/api/v1/videos/"); } });
+// on: this page is on its way to another account (people.js) and must save nothing more, here or on the server
+export const leaving = { on: false };
 export const local = {
   get(k, d) { try { const v = localStorage.getItem("yt." + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem("yt." + k, JSON.stringify(v)); return true; } catch { return false; } },   // false: not stored (full)
+  set(k, v) { if (leaving.on) return true; try { localStorage.setItem("yt." + k, JSON.stringify(v)); return true; } catch { return false; } },   // false: not stored (full)
 };
 
 // ---------------------------------------------------------------- server
@@ -221,6 +223,10 @@ export let GUEST = false;
 // the server is a public instance (its accounts may still keep their library on it: PUBLIC is then false for them)
 export let INSTANCE_PUBLIC = false;
 export let STREAM_SERVERS = [];         // the places its videos can come from (health), when there is a choice
+// the account signed in, and everyone signed in in this browser (a shared TV, people.js), it included
+export let ME = "", PEOPLE = [];
+// their pictures (faces.js), and whether this server lets a guest watch beside them (HT_GUESTS)
+export let FACES = {}, GUESTS_OK = false;
 export let SERVER_MAX_H = Infinity;     // the operator's quality cap (HT_MAX_HEIGHT), to save bandwidth
 // the instance's own name (HT_NAME) and extra menu links (HT_LINKS)
 let NAME = "";
@@ -260,6 +266,10 @@ export const modeReady = fetch("/api/p/health", { credentials: "same-origin" })
     if (h.setup) { location.replace("/y/server.html"); return new Promise(() => { }); }
     return fetch("/api/p/auth/me", { credentials: "same-origin" }).then((r) => r.json()).then((m) => {
       SERVER_SETTINGS = m.settings === "ok" || m.settings === "password";
+      ME = typeof m.user === "string" ? m.user : "";
+      PEOPLE = Array.isArray(m.people) ? m.people : [];
+      FACES = m.faces && typeof m.faces === "object" ? m.faces : {};
+      GUESTS_OK = !!h.guests;
       if (h.guests) {
         GUEST = !m.user;
         PUBLIC = PUBLIC || GUEST;
@@ -290,8 +300,9 @@ function moveBrowserLibrary(user) {
 /** signs this browser out (body {all: true}: every device) and leaves nothing of the account's lists in it */
 export async function signOut(body = {}) {
   const sent = PUBLIC ? false : await api("/api/p/yt/mstate", { method: "POST", quiet: true, body: { lists: L.musicLists() } }).then(() => true, () => false);
-  await api("/api/p/auth/logout", { method: "POST", quiet: true, body });
+  const r = await api("/api/p/auth/logout", { method: "POST", quiet: true, body });
   if (!PUBLIC) L.forgetAccount(sent);
+  return r;                            // who else is signed in here (people.js)
 }
 // the videos kept on the server (#126), read once a minute: {id: item}
 let keptAt = 0, keptP = null;

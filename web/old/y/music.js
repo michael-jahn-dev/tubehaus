@@ -407,6 +407,7 @@ function setRepeat() {
   toast({ off: $t("반복 안 함"), all: $t("전체 반복"), one: $t("한 곡 반복") }[MP.repeat]);
   paint();
 }
+const pauseMusic = () => audio.pause();
 function playList(songs, i = 0, { shuffle = false, from = "" } = {}) {
   songs = (songs || []).filter((s) => s && s.id);
   if (!songs.length) return;
@@ -1497,6 +1498,7 @@ export {
   musicHome,
   musicLiked,
   musicSearch,
+  pauseMusic,
   playList,
   playRadio,
   playVideoMusic

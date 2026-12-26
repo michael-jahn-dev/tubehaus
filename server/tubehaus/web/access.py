@@ -9,7 +9,9 @@ from ..core import base
 from ..core.logs_caches import log
 from ..captions.ytdlp import jload
 from ..library.library import _req
-from ..accounts.accounts import COOKIE, USERS, auth_lk, basic_fails, session_user
+from ..accounts.accounts import (
+    ADD_COOKIE, COOKIE, PEOPLE_COOKIE, PEOPLE_MAX, SESSION_DAYS, USERS, auth_lk, basic_fails, people_read, session_user
+)
 from ..accounts.server_settings import basic_account
 from ..core.limits import _only, personal, public_blocked, rate_ok, stat, viewer_admit
 
@@ -112,19 +114,59 @@ class Access:
                 return v
         return ""
 
+    _mine = None                 # (user, token) of this browser's session cookie, when it is good
+
     def cookie_user(self):
         """the account this request is signed in to, or None; self._gen: the session generation it signed in with"""
-        self._gen = None
+        self._gen = self._mine = None
         for part in (self.headers.get("Cookie") or "").split(";"):
             k, _, v = part.strip().partition("=")
             if k == COOKIE:
-                return self._session_user(v)
+                user = self._session_user(v)
+                self._mine = (user, v) if user else None
+                return user
         a = self.headers.get("Authorization") or ""
         if a[:7].lower() == "bearer ":          # an app signed in through the browser (app_pair_*)
             return self._session_user(a[7:].strip())
         user = self.basic_user()
         self._gen = self._basic_gen if user else None
         return user
+
+    def people(self):
+        """everyone signed in in this browser, [(user, token)]: the one in use too"""
+        out = people_read(self.cookie_value(PEOPLE_COOKIE))
+        if self._mine and self._mine[0] not in dict(out):
+            out.append(self._mine)
+        return out
+
+    def session_line(self, name, value, max_age):
+        flags = "HttpOnly; Secure; SameSite=Lax" if self.secure() else "HttpOnly; SameSite=Lax"
+        value = "".join(c for c in value if c in "abcdefghijklmnopqrstuvwxyz0123456789_.~")
+        return f"{name}={value}; Path=/; Max-Age={int(max_age) if value else 0}; {flags}"
+
+    def people_lines(self, people, guest=False):
+        """the Set-Cookie line that keeps these people; none when it is one person and always was.
+        guest: nobody of them is in use now (HT_GUESTS), so even one has to be kept there"""
+        value = "~".join(tok for _, tok in people[-PEOPLE_MAX:]) if len(people) > 1 or (guest and people) else ""
+        if not value and not self.cookie_value(PEOPLE_COOKIE):
+            return ()
+        return (self.session_line(PEOPLE_COOKIE, value, SESSION_DAYS * 86400),)
+
+    def people_sign_in(self, token):
+        """the lines for a new sign-in: added to who is here when the page asked for that, else in place of the one in use"""
+        user, now = session_user(token), self._mine and self._mine[0]
+        add = self.cookie_value(ADD_COOKIE) == "1"
+        people = [(u, t) for u, t in self.people() if u != user and (add or u != now)]
+        lines = self.people_lines(people + [(user, token)] if user else people)
+        return lines + ((f"{ADD_COOKIE}=; Path=/api/p/auth; Max-Age=0",) if add else ())
+
+    def send_signed_out(self, d):
+        """the account in use leaves this browser. The others signed in here stay: the answer names one of them, in use
+        until the page has asked who it is"""
+        left = [(u, t) for u, t in self.people() if not self._mine or u != self._mine[0]]
+        if not left:
+            return self.send_cookie(200, d, "", 0, also=self.people_lines([]))
+        return self.send_cookie(200, {**d, "user": left[0][0]}, left[0][1], SESSION_DAYS * 86400, also=self.people_lines(left))
 
     def _session_user(self, token):
         user = session_user(token)

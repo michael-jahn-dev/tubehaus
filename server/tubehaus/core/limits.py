@@ -223,7 +223,7 @@ def _only(p, part):
 # every address of the sign-in API, whole. The reverse proxy lets /api/p/auth/* past its account check, so nothing else
 # may answer there: a stream's part behind it (/api/p/auth/hls/<id>.m3u8) played videos without an account
 _AUTH = {"/api/p/auth/" + w for w in (
-    "check", "me", "login", "signup", "logout", "password", "delete", "invite", "signins", "basic-gate", "basic-fail",
+    "check", "me", "login", "signup", "logout", "password", "delete", "invite", "signins", "switch", "face", "basic-gate", "basic-fail",
     "app", "app/start", "app/poll", "app/allow", "oidc", "oidc/callback",
     "code/start", "code/poll", "code/cancel", "code/look", "code/allow", "code/deny")}
 

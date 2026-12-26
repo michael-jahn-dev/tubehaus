@@ -8,8 +8,8 @@ from ..core.logs_caches import log
 from ..captions.ytdlp import jload
 from ..library.library import _req
 from ..accounts.accounts import (
-    COOKIE, OIDC_COOKIE, SESSION_DAYS, USERS, _too_many, app_pair_poll, app_pair_start, auth_end_all, session_make,
-    signin_list, signin_note
+    COOKIE, FACE_MAX, OIDC_COOKIE, PEOPLE_COOKIE, SESSION_DAYS, USERS, _too_many, app_pair_poll, app_pair_start,
+    auth_end_all, face_file, face_of, face_set, face_type, session_make, session_renewed, signin_list, signin_note
 )
 from ..accounts.signin_codes import CODE_BUSY, _device_of, code_activate, code_route
 from ..accounts.invites import InviteError, _users_or_none, first_code, invite_check, invite_create, invite_revoke
@@ -90,6 +90,8 @@ class AccountRoutes:
             flags = "HttpOnly; Secure; SameSite=Lax" if self.secure() else "HttpOnly; SameSite=Lax"
             if cookie:
                 self.send_header("Set-Cookie", f"{COOKIE}={cookie}; Path=/; Max-Age={SESSION_DAYS * 86400}; {flags}")
+                for line in self.people_sign_in(cookie):
+                    self.send_header("Set-Cookie", line)
             if started or p.endswith("/callback"):
                 # the round trip's state, kept by this browser alone (Lax still comes back on the provider's redirect)
                 self.send_header("Set-Cookie", f"{OIDC_COOKIE}={started or ''}; Path=/; Max-Age={600 if started else 0}; {flags}")
@@ -116,9 +118,43 @@ class AccountRoutes:
             # the settings page: "ok" (the owner, or a server without sign-in), "password" (it asks one), else no
             acc = settings_access(who, None, self.client_ip()) if not setup["needed"] else "setup"
             linked = bool(who and oidc.OIDC and (jload(USERS, {}).get(who) or {}).get("oidc"))
-            return self.send(200, {"accounts": base.ACCOUNTS, "user": who, "guests": base.GUESTS, "sso_linked": linked,
+            people, lines = [], ()
+            if base.GUESTS and not self._mine and self.cookie_value(PEOPLE_COOKIE):    # a guest is watching: who can come back
+                before = self.people()
+                people = [(u, session_renewed(t)) for u, t in before]
+                if people != before:
+                    lines = self.people_lines(people, guest=True)
+            if base.ACCOUNTS and self._mine:
+                # each page load asks this: the sessions of everyone in this browser get their full time again (once a day)
+                before = self.people()
+                people = [(u, session_renewed(t)) for u, t in before]
+                if people != before:
+                    lines = (self.session_line(COOKIE, dict(people)[who], SESSION_DAYS * 86400),) + self.people_lines(people)
+            return self.send(200, {"people": [u for u, _ in people], "faces": {u: face_of(u) for u, _ in people if face_of(u)},
+                                   "accounts": base.ACCOUNTS, "user": who, "guests": base.GUESTS, "sso_linked": linked,
                                    "sso": oidc.OIDC_NAME if oidc.OIDC else None, "passwords": not oidc.OIDC_ONLY, "invite_only": base.INVITE_ONLY or bool(first_code(_users_or_none())),
-                                   "code_sign_in": base.ACCOUNTS, "library_on_server": base.PUBLIC_MODE and base.ACCOUNTS, "settings": acc if acc in ("ok", "password", "setup") else None})
+                                   "code_sign_in": base.ACCOUNTS, "library_on_server": base.PUBLIC_MODE and base.ACCOUNTS, "settings": acc if acc in ("ok", "password", "setup") else None}, also=lines)
+        if base.ACCOUNTS and p.endswith("/api/p/auth/face"):        # a photo of someone signed in in this browser
+            user = self.qs().get("u", "")
+            path = face_file(user) if user in dict(self.people()) and face_of(user).startswith("f:") else None
+            try:
+                with open(path or "", "rb") as f:
+                    data = f.read(FACE_MAX + 1)
+            except OSError:
+                data = b""
+            if not face_type(data):
+                return self.send(404, {"error": "No picture"})
+            self.send_response(200)
+            self.send_header("Content-Type", face_type(data))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", "default-src 'none'")
+            self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+            self.send_header("Cache-Control", "private, max-age=31536000, immutable")     # its address has the time in it
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(data)
+            return
         if base.ACCOUNTS and p.endswith("/api/p/auth/signins"):     # the account's own recent sign-ins (Settings)
             who = _req.user
             if not who:
@@ -184,18 +220,31 @@ class AccountRoutes:
                 code, d = auth_end_all(_req.user)
                 if code != 200:
                     return self.send(code, d)
-            return self.send_cookie(200, {"ok": True}, "", 0)
+            return self.send_signed_out({"ok": True})
+        if base.ACCOUNTS and p.endswith("/api/p/auth/face"):
+            return self.send(*(face_set(_req.user, body) if _req.user else (401, {"error": "Please sign in"})))
+        if base.ACCOUNTS and p.endswith("/api/p/auth/switch"):    # someone else signed in in this browser
+            people, user = self.people(), str(body.get("user", ""))
+            if body.get("guest") is True and base.GUESTS:         # nobody: their sessions wait
+                return self.send_cookie(200, {"ok": True, "guest": True}, "", 0, also=self.people_lines(people, guest=True))
+            tok = dict(people).get(user)
+            if not tok:                                      # signed out everywhere, or not used for too long
+                return self.send(404, {"error": "This account has to sign in again"}, also=self.people_lines(people))
+            tok = session_renewed(tok)
+            return self.send_cookie(200, {"ok": True, "user": user}, tok, SESSION_DAYS * 86400,
+                                    also=self.people_lines([(u, tok if u == user else t) for u, t in people]))
         if base.ACCOUNTS and p.endswith("/api/p/auth/delete"):
             code, d = auth_delete(body, _req.user, self.client_ip())
             if code != 200:
                 return self.send(code, d)
-            return self.send_cookie(200, d, "", 0)
+            return self.send_signed_out(d)
         if base.ACCOUNTS and p.endswith("/api/p/auth/password"):
             code, d = auth_password(body, _req.user, self.client_ip())
             if code != 200:
                 return self.send(code, d)
             gen = int(jload(USERS, {}).get(_req.user, {}).get("gen", 1))     # the one the change just made
-            return self.send_cookie(200, d, session_make(_req.user, gen), SESSION_DAYS * 86400)
+            tok = session_make(_req.user, gen)
+            return self.send_cookie(200, d, tok, SESSION_DAYS * 86400, also=self.people_sign_in(tok))
         if base.ACCOUNTS and (p.endswith("/api/p/auth/signup") or p.endswith("/api/p/auth/login")):
             if oidc.OIDC_ONLY:
                 return self.send(403, {"error": "Passwords are turned off on this server"})
@@ -205,7 +254,7 @@ class AccountRoutes:
                 return self.send(code, d)
             cookie = d.pop("cookie")
             signin_note(d.get("user"), "sign-up" if fn is auth_signup else "password", dev=_device_of(self.headers.get("User-Agent")))
-            return self.send_cookie(200, d, cookie, SESSION_DAYS * 86400)
+            return self.send_cookie(200, d, cookie, SESSION_DAYS * 86400, also=self.people_sign_in(cookie))
         if base.ACCOUNTS and p.endswith("/api/p/auth/invite"):
             # the sign-up page asks whether an invite still works as soon as it has one (from the link or typed
             # in), so nobody fills in the form for nothing; the sign-up checks it again

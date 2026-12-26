@@ -528,7 +528,7 @@ var stdin_default = {
   "좋아요": "Lubię to",
   "좋아요 표시한 동영상": "Polubione filmy",
   "지금 뜨는 실시간": "teraz na żywo",
-  "지금 재생": "Teraz odtwarzane",
+  "지금 재생": "Odtwórz teraz",
   "지난 1시간": "Ostatnia godzina",
   "지우기": "Wyczyść",
   "짧은 메뉴": "Krótkie menu",
@@ -957,7 +957,22 @@ var stdin_default = {
   "없는 계정 이름": "Nieznana nazwa konta",
   "{0} 계정과 그 구독, 기록, 재생목록을 모두 지울까요? 되돌릴 수 없어요.": "Usunąć konto {0} wraz z subskrypcjami, historią i playlistami? Tego nie można cofnąć.",
   "{0}의 비밀번호를 새로 정할까요? 모든 기기에서 로그아웃돼요.": "Ustawić nowe hasło dla {0}? Konto zostanie wylogowane na wszystkich urządzeniach.",
-  "{0}을(를) 모든 기기에서 로그아웃시킬까요?": "Wylogować {0} na wszystkich urządzeniach?"
+  "{0}을(를) 모든 기기에서 로그아웃시킬까요?": "Wylogować {0} na wszystkich urządzeniach?",
+  "누가 볼까요?": "Kto ogląda?",
+  "계정 추가": "Dodaj konto",
+  "정보": "Info",
+  "자세히": "Szczegóły",
+  "속도": "Prędkość",
+  "설명 · 댓글 · 채널": "Opis, komentarze i kanał",
+  "설명이 없어요": "Brak opisu",
+  "{0}의 사진": "Obrazek dla {0}",
+  "이름 첫 글자": "Pierwsza litera",
+  "사진 {0}": "Obraz {0}",
+  "파일에서…": "Z pliku…",
+  "사진을 열 수 없어요": "Nie udało się otworzyć obrazu",
+  "동영상에서 확인을 길게 누르면 메뉴가 열려요": "Przytrzymaj OK na filmie, aby otworzyć jego menu",
+  "서버에 연결할 수 없어요. 네트워크를 확인하고 다시 시도하세요": "Nie można połączyć się z serwerem. Sprawdź sieć i spróbuj ponownie",
+  "모두 읽음으로 표시": "Oznacz wszystko jako przeczytane"
 };
 export {
   stdin_default as default

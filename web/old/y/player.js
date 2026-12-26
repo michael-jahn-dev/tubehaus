@@ -271,7 +271,8 @@ class Player {
     this.keptFile = keptFile && !(/\.webm$/.test(keptFile.file || "") && (IPHONE || IPAD)) ? `/api/p/yt/saved/file?id=${encodeURIComponent(info.videoId)}` : null;
     const muxed = !info.liveNow && !(info.adaptiveFormats || []).length && (info.formatStreams || []).at(-1);
     if (!this.keptFile && muxed) this.keptFile = `/latest_version?id=${encodeURIComponent(info.videoId)}&itag=${encodeURIComponent(muxed.itag)}`;
-    let native = this.native = !!this.keptFile || (LG_TV || this.ownPlayer || (IPHONE || IPAD) && settings.nativeIphone) && !(info.liveNow && !info.hlsUrl);
+    if (LG_TV && this.ownPlayer !== info.videoId) this.ownPlayer = false;
+    let native = this.native = !!this.keptFile || (this.ownPlayer || (IPHONE || IPAD) && settings.nativeIphone) && !(info.liveNow && !info.hlsUrl);
     if (!native || this.keptFile) await this.init();
     if (stopped()) return;
     this.info = info;
@@ -351,7 +352,7 @@ class Player {
       pick = readPick(sessionStorage.getItem("yt.speed"));
     } catch (e) {
     }
-    this.rate = startRate(info.videoId, settings.speed, pick);
+    this.rate = LG_TV ? 1 : startRate(info.videoId, settings.speed, pick);
     this.rateLoading = false;
     this.video.defaultPlaybackRate = this.video.playbackRate = this.rate;
     this.startAudio();
@@ -518,7 +519,9 @@ class Player {
   }
   pickHeight(h) {
     const fps = (t) => Math.round(t.frameRate || 0);
-    const ts = this.tracks().filter((t) => Q(t) === h).sort((a, b) => fps(b) - fps(a) || this.badCodec.has(a.videoCodec) - this.badCodec.has(b.videoCodec) || (this.smooth.get(b.id) || 0) - (this.smooth.get(a.id) || 0) || b.bandwidth - a.bandwidth);
+    const now = TV_DEVICE ? this.curTrack() : null;
+    const other = (t) => now ? ((t.videoCodec || "").split(".")[0] !== (now.videoCodec || "").split(".")[0]) + (t.audioCodec !== now.audioCodec) : 0;
+    const ts = this.tracks().filter((t) => Q(t) === h).sort((a, b) => fps(b) - fps(a) || this.badCodec.has(a.videoCodec) - this.badCodec.has(b.videoCodec) || (this.smooth.get(b.id) || 0) - (this.smooth.get(a.id) || 0) || other(a) - other(b) || b.bandwidth - a.bandwidth);
     return ts[0];
   }
   async rateTracks() {
@@ -622,10 +625,19 @@ class Player {
       this.nativeWatch();
       return;
     }
-    let last = null, bad = 0, stuck = 0;
+    let last = null, bad = 0, stuck = 0, from = null, still = 0;
     this.dropT = setInterval(() => {
-      var _a2;
+      var _a2, _b, _c;
       const v = this.video, q = (_a2 = v.getVideoPlaybackQuality) == null ? void 0 : _a2.call(v);
+      if (LG_TV && !this.live && !this.ownPlayer && this.info && from !== false && !v.paused && !v.seeking) {
+        const b2 = v.buffered, has = b2.length && b2.end(b2.length - 1) - v.currentTime > 3;
+        if (from != null && v.currentTime !== from) from = false;
+        else if (from == null) from = v.currentTime;
+        else if (has && ++still >= 4) {
+          this.ownPlayer = this.info.videoId;
+          return (_c = (_b = this.on).reload) == null ? void 0 : _c.call(_b, this.info.videoId, v.currentTime);
+        }
+      }
       if (!q || v.paused || !this.info || this.lockH == null) {
         last = q;
         stuck = 0;
@@ -1673,12 +1685,14 @@ class Player {
       const auds = this.audioOpts();
       const sleepTxt = this.sleepAt === -1 ? $t("동영상 끝날 때") : this.sleepAt ? $t("{0}분", Math.ceil((this.sleepAt - Date.now()) / 6e4)) : $t("사용 안함");
       return [
-        tog("ambient", "ambient", $t("앰비언트 모드"), settings.ambient),
+        // the glow is behind the video: on a TV that fills the screen there is nothing of it to see
+        document.documentElement.classList.contains("tv") ? "" : tog("ambient", "ambient", $t("앰비언트 모드"), settings.ambient),
         caps.length ? row("go:cc", "cc", `${$t("자막 ({0})", caps.length)}`, this.capTrack ? esc(this.capTrack.label) : $t("사용 안함")) : "",
-        row("go:speed", "speed", $t("재생 속도"), v.playbackRate === 1 ? $t("표준") : v.playbackRate + ""),
+        LG_TV ? "" : row("go:speed", "speed", $t("재생 속도"), v.playbackRate === 1 ? $t("표준") : v.playbackRate + ""),
         this.native || this.live && !this.tracks().length ? "" : row("go:quality", "tune", $t("화질"), this.qLabel(t)),
         auds.length > 1 ? row("go:audio", "audio", $t("오디오 트랙"), esc(((_a2 = this.curAudio()) == null ? void 0 : _a2.label) || "")) : "",
         row("go:sleep", "timer", $t("수면 타이머"), sleepTxt),
+        tog("autoplay", "next", $t("자동재생"), settings.autoplay),
         tog("loop", "loop", $t("반복 재생"), v.loop),
         tog("stats", "info", $t("전문가용 통계"), this.statsOn)
       ].join("");
@@ -1712,6 +1726,12 @@ class Player {
     if (a === "ambient") {
       settings.ambient = !settings.ambient;
       (_b = (_a2 = this.on).ambient) == null ? void 0 : _b.call(_a2);
+      return this.openMenu("main");
+    }
+    if (a === "autoplay") {
+      settings.autoplay = !settings.autoplay;
+      document.querySelectorAll(".autosw input").forEach((x) => x.checked = settings.autoplay);
+      this.setIcons();
       return this.openMenu("main");
     }
     if (a === "loop") {
@@ -1818,7 +1838,7 @@ class Player {
     const fps = (t) => Math.round(t.frameRate || 0);
     const ts = this.sp.getVariantTracks().filter((t) => audioKey(t) === key);
     if (!ts.length) return;
-    const best = ts.sort((a, b) => Math.abs(Q(a) - h) - Math.abs(Q(b) - h) || (b.videoCodec === (cur == null ? void 0 : cur.videoCodec)) - (a.videoCodec === (cur == null ? void 0 : cur.videoCodec)) || fps(b) - fps(a) || b.bandwidth - a.bandwidth)[0];
+    const best = ts.sort((a, b) => Math.abs(Q(a) - h) - Math.abs(Q(b) - h) || (b.videoCodec === (cur == null ? void 0 : cur.videoCodec)) - (a.videoCodec === (cur == null ? void 0 : cur.videoCodec)) || (TV_DEVICE ? (b.audioCodec === (cur == null ? void 0 : cur.audioCodec)) - (a.audioCodec === (cur == null ? void 0 : cur.audioCodec)) : 0) || fps(b) - fps(a) || b.bandwidth - a.bandwidth)[0];
     if (cur && best.id === cur.id) return;
     this.sp.selectVariantTrack(best, true, 4);
     (_a2 = this.syncQualityLabel) == null ? void 0 : _a2.call(this);
@@ -1949,8 +1969,8 @@ class Player {
       });
     }
     if (this.retriedAt && Date.now() - this.retriedAt > 6e4) this.retried = 0;
-    if (SAMSUNG_TV && d.category === 3 && !this.ownPlayer && this.info) {
-      this.ownPlayer = true;
+    if ((SAMSUNG_TV || LG_TV && this.retried >= 2) && d.category === 3 && !this.ownPlayer && this.info) {
+      this.ownPlayer = this.info.videoId;
       return (_b = (_a2 = this.on).reload) == null ? void 0 : _b.call(_a2, this.info.videoId, this.video.currentTime);
     }
     if (this.info && this.retried < 2 && (d.code === 1001 || d.code === 1002 || d.code === 3016 || d.category === 3)) {
@@ -1984,14 +2004,16 @@ class Player {
   // ------------------------------------------------------------ periodic work (progress bar, captions, SponsorBlock, stats, sleep timer)
   loop() {
     let lastStats = 0;
+    this.tv = document.documentElement.classList.contains("tv");
     const draw = () => {
       if (!this.info) {
         setTimeout(() => requestAnimationFrame(draw), 250);
         return;
       }
-      requestAnimationFrame(draw);
-      const now = performance.now();
-      if (this.root.classList.contains("ctl") || this.scrubbing || this.mode === "mini" || this.mode === "shorts") this.paintProgress(this.hoverT);
+      const now = performance.now(), open = this.root.classList.contains("ctl") || this.scrubbing;
+      if (!this.tv || this.scrubbing) requestAnimationFrame(draw);
+      else setTimeout(() => requestAnimationFrame(draw), this.video.paused && !open ? 250 : 100);
+      if (open || this.mode === "mini" || this.mode === "shorts") this.paintProgress(this.hoverT);
       this.renderCaption();
       if (this.statsOn && now - lastStats > 500) {
         lastStats = now;
@@ -2103,6 +2125,7 @@ class Player {
   }
   // ------------------------------------------------------------ ambient mode (video colours glowing behind it)
   ambientTo(canvas) {
+    if (document.documentElement.classList.contains("tv")) return;
     this.ambCanvas = canvas;
     if (this.ambT) return;
     this.ambT = setInterval(() => {

@@ -1,6 +1,9 @@
 var _a, _b;
 import { $t } from "./i18n.js";
-import { $, $$, settings, toast, icon } from "./util.js";
+import { $, $$, settings, toast, icon, local } from "./util.js";
+import { initTvHome, toRail, fromRail, searchOpen, closeSearch } from "./tvhome.js";
+import { whoOpen, whoBack } from "./people.js";
+import { initTvWatch, watchKey, inTvBar, hideBar, scrubEnd, endBack, detailsOpen, closeDetails } from "./tvwatch.js";
 import { player, state, prefetch, closePopup, known, videoMenu } from "./core.js";
 const UA = navigator.userAgent;
 function isTV() {
@@ -39,36 +42,42 @@ function scope() {
   if (pm) return pm;
   return document;
 }
-function candidates() {
+function reachable() {
   const root = scope();
   return $$(FOCUSABLE, root).filter((el) => {
-    if (!visible(el)) return false;
-    if (root === document && el.closest("#guide, #modal, #popup")) return false;
+    if (root === document && el.closest("#guide, #modal, #popup, #mast, .ytp")) return false;
     const card = el.closest(".card");
-    if (card && !card.classList.contains("chan") && !el.matches(".th")) return false;
-    if (el.closest(".ytp") && root === document) return false;
-    return true;
+    return !card || card.classList.contains("chan") || el.matches(".th");
   });
 }
+const candidates = () => reachable().filter(visible);
 const mid = (r) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
-function move(dir, from) {
-  const list = candidates();
-  if (!list.length) return false;
-  let cur = from || document.activeElement;
+function move(dir, from, repeat = false) {
+  var _a2;
+  const list = reachable();
+  const cur = from || document.activeElement;
   if (!cur || cur === document.body || !list.includes(cur)) {
     const inView = (el) => {
       const r = rectOf(el);
-      return r.top >= 0 && r.bottom <= innerHeight;
+      return r.top >= 0 && r.bottom <= innerHeight && visible(el);
     };
-    const first = list.find((el) => el.closest("#page") && inView(el)) || list.find(inView) || list[0];
+    const first = list.find((el) => el.closest("#page") && inView(el)) || list.find(inView) || list.find(visible);
+    if (!first) return false;
     focusEl(first);
     return true;
   }
+  const rail = $("#mguide"), inside = rail.contains(cur), side = document.documentElement.dir === "rtl" ? ["right", "left"] : ["left", "right"];
+  if (inside && dir === side[0]) return true;
+  if (inside && dir === side[1] && fromRail()) return true;
   const a = rectOf(cur), ac = mid(a);
-  let best = null, bestScore = Infinity;
+  const row = (dir === "left" || dir === "right") && !inside && scope() === document;
+  const rows = !!cur.closest(".tvwide");
+  const found = [];
   for (const el of list) {
-    if (el === cur) continue;
+    if (el === cur || rail.contains(el) !== (inside && dir !== side[1])) continue;
     const b = rectOf(el), bc = mid(b);
+    if (!b.width || !b.height) continue;
+    if (row && (b.bottom <= a.top + 4 || b.top >= a.bottom - 4)) continue;
     let along, across;
     if (dir === "right") {
       if (b.left < a.right - 8) continue;
@@ -87,26 +96,42 @@ function move(dir, from) {
       along = a.top - b.bottom;
       across = Math.abs(bc.x - ac.x);
     }
-    const score = Math.max(0, along) + across * (dir === "left" || dir === "right" ? 3 : 1.2);
-    if (score < bestScore) {
-      bestScore = score;
-      best = el;
-    }
+    if (inside && dir === side[1] && (b.top < 0 || b.bottom > innerHeight)) continue;
+    if (rows) along *= 40;
+    if (rows && (dir === "left" || dir === "right") && (b.bottom <= a.top + 4 || b.top >= a.bottom - 4)) continue;
+    found.push([Math.max(0, along) + across * (dir === "left" || dir === "right" ? 3 : 1.2), el]);
   }
-  if (!best) return false;
-  focusEl(best);
-  return true;
+  found.sort((x, y) => x[0] - y[0]);
+  const best = (_a2 = found.find(([, el]) => visible(el))) == null ? void 0 : _a2[1];
+  if (best) {
+    focusEl(best, repeat);
+    return true;
+  }
+  if (dir === side[0] && !inside && scope() === document && state.route !== "watch") {
+    toRail();
+    return true;
+  }
+  return false;
 }
-function focusEl(el) {
+function focusEl(el, repeat = false) {
   var _a2;
   el.focus({ preventScroll: true });
-  const r = rectOf(el);
-  if (r.top < 80 || r.bottom > innerHeight - 40) boxOf(el).scrollIntoView({ block: "center", inline: "nearest", behavior: "smooth" });
+  const r = rectOf(el), strip = el.closest(".hrow, .chips, .sub-strip, .shorts-row, .m-hrow, .h2-cont-row"), s = strip && strip.getBoundingClientRect();
+  if (el.closest("#modal, #popup")) {
+    el.scrollIntoView({ block: "nearest", inline: "nearest" });
+    return;
+  }
+  if (r.top < 80 || r.bottom > innerHeight - 40 || s && (r.left < s.left + 8 || r.right > s.right - 8)) boxOf(el).scrollIntoView({ block: "center", inline: "nearest", behavior: repeat ? "auto" : "smooth" });
   const id = (_a2 = el.closest("[data-vid]")) == null ? void 0 : _a2.dataset.vid;
   if (id) prefetch(id);
 }
 function back() {
   var _a2, _b2, _c;
+  if (whoOpen()) return whoBack();
+  if (searchOpen()) {
+    closeSearch();
+    return "ok";
+  }
   if ((_a2 = $("#modal")) == null ? void 0 : _a2.classList.contains("show")) {
     const m = $("#modal");
     if (m.dismiss) m.dismiss();
@@ -118,6 +143,28 @@ function back() {
   }
   if ((_b2 = $("#popup")) == null ? void 0 : _b2.classList.contains("show")) {
     closePopup(true);
+    return "ok";
+  }
+  if (detailsOpen()) {
+    closeDetails();
+    return "ok";
+  }
+  if (player.root.querySelector(".ytp-menu.show") && player.mode !== "shorts") {
+    player.closeMenu();
+    player.showCtl();
+    return "ok";
+  }
+  if (state.route === "watch" && endBack()) return "ok";
+  if ($(".sheet")) {
+    $(".sheet button").click();
+    return "ok";
+  }
+  if (state.route === "shorts" && $(".short-slide :focus:not(.ytp)")) {
+    player.root.focus({ preventScroll: true });
+    return "ok";
+  }
+  if (inTvBar()) {
+    if (!scrubEnd(false)) hideBar();
     return "ok";
   }
   if (player.root.querySelector(".ytp-menu.show")) {
@@ -226,7 +273,7 @@ function tvifyMenu() {
     x.tabIndex = 0;
     x.dataset.tvfocus = "";
   });
-  const f = m.querySelector(".sel[data-a], [data-a]");
+  const f = m.querySelector(".sel[data-a]") || m.querySelector("[data-a]");
   if (f && !m.contains(document.activeElement)) f.focus();
 }
 function playerKey(e) {
@@ -257,12 +304,62 @@ function playerKey(e) {
   }
   return false;
 }
+function shortsKey(dir, ok, repeat) {
+  var _a2;
+  const sheet = $(".sheet");
+  if (sheet) {
+    if (ok) {
+      if (!repeat) sheet.querySelector("button").click();
+    } else if (dir === "up" || dir === "down") sheet.querySelector(".sheet-body").scrollBy({ top: (dir === "up" ? -1 : 1) * innerHeight * 0.4, behavior: repeat ? "auto" : "smooth" });
+    return true;
+  }
+  const cur = document.activeElement, rail = $("#mguide"), rtl = document.documentElement.dir === "rtl", video = () => player.root.focus({ preventScroll: true });
+  if (rail.contains(cur)) {
+    if (dir !== (rtl ? "left" : "right")) return false;
+    video();
+    return true;
+  }
+  const slide = player.root.closest(".short-slide"), bs = slide ? [...$$(".ss-act button", slide), ...$$(".ss-ch .subbtn, .ss-audio", slide)].filter(visible) : [], i = bs.indexOf(cur);
+  if (i < 0) {
+    if (ok) {
+      if (!repeat) {
+        if (player.autoMuted) player.unmute();
+        else player.toggle();
+      }
+    } else if (dir === "right") (bs[0] || player.root).focus({ preventScroll: true });
+    else if (dir === "left") toRail();
+    else if (!repeat) (_a2 = $(dir === "up" ? ".sv-nav .up" : ".sv-nav .down")) == null ? void 0 : _a2.click();
+  } else if (ok) {
+    if (!repeat) cur.click();
+  } else if (dir === "left") video();
+  else if (dir !== "right") bs[Math.max(0, Math.min(bs.length - 1, i + (dir === "down" ? 1 : -1)))].focus({ preventScroll: true });
+  return true;
+}
 function initTV() {
   const on = isTV();
   document.documentElement.classList.toggle("tv", on);
+  try {
+    if (on) localStorage.setItem("yt.isTV", "1");
+    else localStorage.removeItem("yt.isTV");
+  } catch (e) {
+  }
+  const shown = () => setTimeout(() => document.documentElement.classList.remove("tv-wait"), 0);
+  let css = $("#tvcss");
+  if (on && !css) {
+    css = document.createElement("link");
+    css.id = "tvcss";
+    css.rel = "stylesheet";
+    css.href = "/y/tv.css";
+    document.head.append(css);
+  }
+  if (!on) css == null ? void 0 : css.remove();
+  if (on && !css.sheet) css.onload = css.onerror = shown;
+  else shown();
   if (!on) return;
   player.root.setAttribute("tabindex", "0");
   player.root.insertAdjacentHTML("beforeend", `<div class="ytp-tvhint">${$t("↑ 설정 · ↓ 버튼 · ←/→ 10초 · 확인 재생/정지")}</div>`);
+  initTvWatch();
+  initTvHome();
   new MutationObserver(tvifyMenu).observe(player.root.querySelector(".ytp-menu"), { childList: true, attributes: true, attributeFilter: ["class"] });
   if (!settings.tvThemed) {
     settings.tvThemed = true;
@@ -270,6 +367,48 @@ function initTV() {
   }
   if (!settings.theater) settings.theater = true;
   if (settings.miniplayer) settings.miniplayer = false;
+  addEventListener("wheel", (e) => {
+    if (e.ctrlKey || !e.deltaY || whoOpen() || document.body.classList.contains("tvfull") || state.route === "shorts") return;
+    for (let x = e.target; x && x !== document.body && x.nodeType === 1; x = x.parentElement) {
+      if (x.scrollHeight > x.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(x).overflowY)) return;
+    }
+    e.preventDefault();
+    const d = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * innerHeight : e.deltaY;
+    scrollBy({ top: Math.sign(d) * Math.max(Math.abs(d), innerHeight * 0.22), behavior: "auto" });
+  }, { passive: false });
+  let press = null, drop = false;
+  addEventListener("pointerdown", (e) => {
+    var _a2, _b2;
+    drop = false;
+    clearTimeout(press == null ? void 0 : press.t);
+    press = null;
+    const card = e.button === 0 && ((_b2 = (_a2 = e.target).closest) == null ? void 0 : _b2.call(_a2, ".card[data-vid]"));
+    if (!card || card.closest(".ytp-end")) return;
+    press = { x: e.clientX, y: e.clientY, t: setTimeout(() => {
+      press = null;
+      if (card.isConnected) drop = openCardMenu(card);
+    }, 450) };
+  }, true);
+  const letGo = () => {
+    clearTimeout(press == null ? void 0 : press.t);
+    press = null;
+  };
+  addEventListener("pointerup", letGo, true);
+  addEventListener("pointercancel", letGo, true);
+  addEventListener("pointermove", (e) => {
+    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > innerWidth / 40) letGo();
+  }, true);
+  addEventListener("dragstart", (e) => {
+    var _a2, _b2;
+    if ((_b2 = (_a2 = e.target).closest) == null ? void 0 : _b2.call(_a2, ".card")) e.preventDefault();
+  }, true);
+  addEventListener("click", (e) => {
+    if (drop) {
+      drop = false;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  }, true);
   let holdTimer = 0, holdEl = null, holdOpened = false;
   const clearHold = () => {
     clearTimeout(holdTimer);
@@ -292,7 +431,7 @@ function initTV() {
     if (!opened && t && document.activeElement === t && !((_a2 = $("#modal")) == null ? void 0 : _a2.classList.contains("show")) && !((_b2 = $("#popup")) == null ? void 0 : _b2.classList.contains("show"))) t.click();
   }, true);
   addEventListener("keydown", (e) => {
-    var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j;
+    var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n;
     const k = e.key;
     const isConfirm = k === "Enter" || k === "Accept" || k === "Select";
     if (!isConfirm) clearHold();
@@ -304,6 +443,7 @@ function initTV() {
       if (back() === "exit") tvExit();
       return;
     }
+    if (whoOpen()) return;
     const byCode = { 415: "MediaPlay", 19: "MediaPause", 10252: "MediaPlayPause", 417: "MediaFastForward", 412: "MediaRewind" }[e.keyCode];
     const mk = byCode || k;
     const media = {
@@ -328,11 +468,13 @@ function initTV() {
       return;
     }
     const arrows = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
-    if (field && (typing || field.matches("select, input[type=range]"))) {
+    const out = field && (field.matches("select") && (k === "ArrowLeft" || k === "ArrowRight") || typing && k === "ArrowLeft" && !searchOpen() && !field.selectionStart && !field.selectionEnd);
+    if (field && !out && (typing || field.matches("select, input[type=range]"))) {
+      if (searchOpen()) return;
       if (k === "ArrowDown" || k === "ArrowUp") {
         e.preventDefault();
         e.stopImmediatePropagation();
-        move(arrows[k], field);
+        if (!detailsOpen() || !watchKey(e)) move(arrows[k], field);
       }
       return;
     }
@@ -358,7 +500,17 @@ function initTV() {
         return;
       }
     }
-    if (state.route === "watch" && document.body.classList.contains("tvfull") && player.info && !player.root.contains(document.activeElement) && !((_e = $("#modal")) == null ? void 0 : _e.classList.contains("show")) && !((_f = $("#popup")) == null ? void 0 : _f.classList.contains("show"))) {
+    if (state.route === "watch" && document.body.classList.contains("tvfull") && !((_e = $("#modal")) == null ? void 0 : _e.classList.contains("show")) && !((_f = $("#popup")) == null ? void 0 : _f.classList.contains("show")) && !player.root.querySelector(".ytp-menu.show") && watchKey(e)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+    if (state.route === "shorts" && !field && (arrows[k] || isConfirm) && !((_g = $("#modal")) == null ? void 0 : _g.classList.contains("show")) && !((_h = $("#popup")) == null ? void 0 : _h.classList.contains("show")) && shortsKey(arrows[k], isConfirm, e.repeat)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+    if (state.route === "watch" && document.body.classList.contains("tvfull") && !detailsOpen() && player.info && !player.root.contains(document.activeElement) && !((_i = $("#modal")) == null ? void 0 : _i.classList.contains("show")) && !((_j = $("#popup")) == null ? void 0 : _j.classList.contains("show"))) {
       player.root.focus({ preventScroll: true });
     }
     if (inBar() && !player.root.querySelector(".ytp-menu.show")) {
@@ -403,7 +555,7 @@ function initTV() {
     if (arrows[k]) {
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (!move(arrows[k]) && k === "ArrowUp") {
+      if (!move(arrows[k], null, e.repeat) && k === "ArrowUp") {
         scrollTo({ top: 0, behavior: "smooth" });
       }
       return;
@@ -417,7 +569,7 @@ function initTV() {
       clearHold();
     }
     const t = document.activeElement;
-    if (isConfirm && !((_g = $("#modal")) == null ? void 0 : _g.classList.contains("show")) && !((_h = $("#popup")) == null ? void 0 : _h.classList.contains("show")) && !document.body.classList.contains("tvfull") && ((_i = t == null ? void 0 : t.matches) == null ? void 0 : _i.call(t, ".card[data-vid] .th"))) {
+    if (isConfirm && !((_k = $("#modal")) == null ? void 0 : _k.classList.contains("show")) && !((_l = $("#popup")) == null ? void 0 : _l.classList.contains("show")) && !document.body.classList.contains("tvfull") && ((_m = t == null ? void 0 : t.matches) == null ? void 0 : _m.call(t, ".card[data-vid] .th"))) {
       e.preventDefault();
       e.stopImmediatePropagation();
       if (!e.repeat) {
@@ -433,7 +585,7 @@ function initTV() {
       }
       return;
     }
-    if (isConfirm && !e.repeat && ((_j = t == null ? void 0 : t.matches) == null ? void 0 : _j.call(t, "[data-tvfocus], input[type=checkbox], input[type=radio]"))) {
+    if (isConfirm && !e.repeat && ((_n = t == null ? void 0 : t.matches) == null ? void 0 : _n.call(t, "[data-tvfocus], input[type=checkbox], input[type=radio]"))) {
       e.preventDefault();
       t.click();
     }
@@ -447,10 +599,10 @@ function initTV() {
     player.root.classList.remove("ctl");
   }, true);
   player.video.addEventListener("playing", () => {
-    if (!document.body.classList.contains("tvfull") || inBar()) return;
+    if (!document.body.classList.contains("tvfull") || inBar() || inTvBar() || detailsOpen()) return;
     clearTimeout(player.__tvHide);
     player.__tvHide = setTimeout(() => {
-      if (!inBar() && !player.menuOpen) player.root.classList.remove("ctl");
+      if (!inBar() && !inTvBar() && !detailsOpen() && !player.menuOpen) player.root.classList.remove("ctl");
     }, 1500);
   });
   addEventListener("routed", () => {
@@ -468,11 +620,19 @@ function initTV() {
         player.root.focus({ preventScroll: true });
         return;
       }
-      const list = candidates();
-      const first = list.find((el) => el.closest(".card")) || (state.route === "settings" ? list.find((el) => el.closest("#page")) : null);
-      if (first && (!document.activeElement || document.activeElement === document.body)) focusEl(first);
     }, 350);
   });
+  if (!local.get("tvHold", false)) addEventListener("focusin", function hint(e) {
+    var _a2, _b2;
+    if (!((_b2 = (_a2 = e.target).matches) == null ? void 0 : _b2.call(_a2, "#page .card[data-vid] .th")) || whoOpen()) return;
+    removeEventListener("focusin", hint);
+    setTimeout(() => {
+      local.set("tvHold", true);
+      toast($t("동영상에서 확인을 길게 누르면 메뉴가 열려요"), null, null, 7e3);
+    }, 6e3);
+  });
+  if (local.get("tvKeys", false)) return;
+  local.set("tvKeys", true);
   toast($t("TV 모드: 방향키로 이동 · 확인으로 선택 · 뒤로로 돌아가기"), null, null, 5e3);
 }
 export {

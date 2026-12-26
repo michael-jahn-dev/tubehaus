@@ -528,7 +528,7 @@ var stdin_default = {
   "좋아요": "Mag ich",
   "좋아요 표시한 동영상": "Videos mit „Mag ich“",
   "지금 뜨는 실시간": "jetzt live",
-  "지금 재생": "Läuft gerade",
+  "지금 재생": "Jetzt abspielen",
   "지난 1시간": "Letzte Stunde",
   "지우기": "Löschen",
   "짧은 메뉴": "Kurzmenü",
@@ -957,7 +957,22 @@ var stdin_default = {
   "없는 계정 이름": "Unbekannter Kontoname",
   "{0} 계정과 그 구독, 기록, 재생목록을 모두 지울까요? 되돌릴 수 없어요.": "Konto {0} mit Abos, Verlauf und Playlists löschen? Das lässt sich nicht rückgängig machen.",
   "{0}의 비밀번호를 새로 정할까요? 모든 기기에서 로그아웃돼요.": "Neues Passwort für {0} setzen? Das Konto wird auf allen Geräten abgemeldet.",
-  "{0}을(를) 모든 기기에서 로그아웃시킬까요?": "{0} auf allen Geräten abmelden?"
+  "{0}을(를) 모든 기기에서 로그아웃시킬까요?": "{0} auf allen Geräten abmelden?",
+  "누가 볼까요?": "Wer schaut gerade?",
+  "계정 추가": "Konto hinzufügen",
+  "정보": "Info",
+  "자세히": "Details",
+  "속도": "Tempo",
+  "설명 · 댓글 · 채널": "Beschreibung, Kommentare und Kanal",
+  "설명이 없어요": "Keine Beschreibung",
+  "{0}의 사진": "Bild für {0}",
+  "이름 첫 글자": "Anfangsbuchstabe",
+  "사진 {0}": "Bild {0}",
+  "파일에서…": "Aus einer Datei…",
+  "사진을 열 수 없어요": "Das Bild ließ sich nicht öffnen",
+  "동영상에서 확인을 길게 누르면 메뉴가 열려요": "OK auf einem Video gedrückt halten öffnet sein Menü",
+  "서버에 연결할 수 없어요. 네트워크를 확인하고 다시 시도하세요": "Der Server ist nicht erreichbar. Prüfe das Netzwerk und versuche es erneut",
+  "모두 읽음으로 표시": "Alle gelesen"
 };
 export {
   stdin_default as default

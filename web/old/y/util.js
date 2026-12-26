@@ -183,6 +183,7 @@ addEventListener("settings", (e) => {
     dropCache("/api/v1/videos/");
   }
 });
+const leaving = { on: false };
 const local = {
   get(k, d) {
     try {
@@ -193,6 +194,7 @@ const local = {
     }
   },
   set(k, v) {
+    if (leaving.on) return true;
     try {
       localStorage.setItem("yt." + k, JSON.stringify(v));
       return true;
@@ -272,6 +274,8 @@ let PUBLIC = false;
 let GUEST = false;
 let INSTANCE_PUBLIC = false;
 let STREAM_SERVERS = [];
+let ME = "", PEOPLE = [];
+let FACES = {}, GUESTS_OK = false;
 let SERVER_MAX_H = Infinity;
 let NAME = "";
 let LINKS = [];
@@ -309,6 +313,10 @@ const modeReady = fetch("/api/p/health", { credentials: "same-origin" }).then((r
   }
   return fetch("/api/p/auth/me", { credentials: "same-origin" }).then((r) => r.json()).then((m) => {
     SERVER_SETTINGS = m.settings === "ok" || m.settings === "password";
+    ME = typeof m.user === "string" ? m.user : "";
+    PEOPLE = Array.isArray(m.people) ? m.people : [];
+    FACES = m.faces && typeof m.faces === "object" ? m.faces : {};
+    GUESTS_OK = !!h.guests;
     if (h.guests) {
       GUEST = !m.user;
       PUBLIC = PUBLIC || GUEST;
@@ -335,8 +343,9 @@ function moveBrowserLibrary(user) {
 }
 async function signOut(body = {}) {
   const sent = PUBLIC ? false : await api("/api/p/yt/mstate", { method: "POST", quiet: true, body: { lists: L.musicLists() } }).then(() => true, () => false);
-  await api("/api/p/auth/logout", { method: "POST", quiet: true, body });
+  const r = await api("/api/p/auth/logout", { method: "POST", quiet: true, body });
   if (!PUBLIC) L.forgetAccount(sent);
+  return r;
 }
 let keptAt = 0, keptP = null;
 function kept(fresh) {
@@ -723,7 +732,9 @@ const icon = (n, cls = "") => {
 export {
   $,
   $$,
+  FACES,
   GUEST,
+  GUESTS_OK,
   HttpError,
   INSTANCE_PUBLIC,
   IPAD,
@@ -732,7 +743,9 @@ export {
   LINKS,
   LIVE_CC_ENGINES,
   LOGO,
+  ME,
   MUSIC_LIKES_MAX,
+  PEOPLE,
   PUBLIC,
   SERVER_MAX_H,
   SERVER_SETTINGS,
@@ -753,6 +766,7 @@ export {
   icon,
   incognito,
   kept,
+  leaving,
   lib,
   linkify,
   local,

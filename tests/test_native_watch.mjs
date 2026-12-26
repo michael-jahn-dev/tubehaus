@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 
 const src = readFileSync(new URL("../web/y/player.js", import.meta.url), "utf8");
-function player(LG_TV, opens = true) {
+function player(LG_TV, opens = true, over = {}) {
   let tick = null;
   const Player = runInNewContext("(" + src.slice(src.indexOf("class Player {")) + ")", {
     LG_TV, setInterval: (f) => { tick = f; return f; }, clearInterval: (f) => { if (f && f === tick) tick = null; },
@@ -17,6 +17,7 @@ function player(LG_TV, opens = true) {
     video: { currentTime: 50, duration: 600, paused: false, seeking: false, ended: false, error: null },
     loadNative: async (info, t) => { log.push(["open", t]); return opens; }, play: () => log.push(["play"]),
   });
+  Object.assign(p, over);
   p.dropWatch();
   return { p, log, run: async (n, step = 0) => { for (let i = 0; i < n; i++) { p.video.currentTime += step; await tick?.(); } }, on: () => !!tick };
 }
@@ -41,4 +42,15 @@ x = player(true); x.p.info = { videoId: "b" }; await x.run(1);
 assert.equal(x.on(), false);                               // another video
 x = player(false); await x.run(20);                        // not an LG TV
 assert.deepEqual(x.log, []);
+
+// Shaka comes first on an LG TV; a video that has its first seconds and never starts goes to the TV's own player
+const loaded = { native: false, ownPlayer: false, lockH: null };
+const buf = { length: 1, end: () => 90 };
+x = player(true, true, loaded); x.p.video.buffered = buf; await x.run(5);
+assert.deepEqual(x.log, [["reload", "a", 50]]);
+assert.equal(x.p.ownPlayer, "a");
+for (const [lg, step, b] of [[true, 4, buf], [false, 0, buf], [true, 0, { length: 0 }]]) {   // plays, another TV, still loading
+  x = player(lg, true, loaded); x.p.video.buffered = b; await x.run(12, step);
+  assert.deepEqual(x.log, []);
+}
 console.log("Native watch: ok");

@@ -2,7 +2,7 @@
 // the watch page (or join with its six-letter code / link); whoever plays, pauses, seeks or opens another
 // video moves everyone, and there is a short chat beside it. The server keeps rooms in memory only.
 import { $, esc, icon, api, local, toast, el } from "./util.js";
-import { player, navigate, popup, mi } from "./core.js";
+import { player, navigate, popup, mi, askText } from "./core.js";
 import { watchState as W } from "./watch.js";
 import { $t } from "./i18n.js";
 
@@ -15,11 +15,14 @@ async function myName() {
   let n = local.get("party.name", "");
   if (n) return n;
   try { const d = await api("/api/p/auth/me", { quiet: true }); if (d && d.user) n = d.user; } catch { }
-  if (!n) n = (prompt($t("같이 볼 때 보일 이름")) || "").trim().slice(0, 30);
+  if (!n) n = (await askText($t("같이 볼 때 보일 이름"))).trim().slice(0, 30);
   if (n) local.set("party.name", n);
   return n || $t("손님");
 }
 
+const onTV = () => document.documentElement.classList.contains("tv");
+/** the room's panel, if this browser is in one */
+export const partyBox = () => (P.code ? P.box : null);
 const now = () => Date.now() / 1000 + P.skew;
 const shareUrl = () => `${location.origin}/watch?v=${encodeURIComponent(P.state?.v || W.id || "")}&party=${P.code}`;
 
@@ -29,7 +32,7 @@ export function partyMenu(anchor) {
   popup(anchor, mi("new", "add", $t("같이 보기 방 만들기")) + mi("join", "link", $t("코드로 들어가기")), async (a) => {
     if (a === "new") create();
     else if (a === "join") {
-      const code = (prompt($t("방 코드 6자리")) || "").trim().toUpperCase();
+      const code = (await askText($t("방 코드 6자리"))).trim().toUpperCase();
       if (code) join(code);
     }
   });
@@ -75,6 +78,7 @@ async function leave() {
   const code = P.code, me = P.me;
   P.code = ""; P.me = ""; keep();
   P.box?.remove(); P.box = null;
+  dispatchEvent(new Event("party"));
   try { await api("/api/p/yt/party/update", { method: "POST", body: { code, me, leave: true }, quiet: true }); } catch { }
   toast($t("같이 보기에서 나왔어요"));
 }
@@ -98,7 +102,7 @@ async function poll() {
       if (moved) { P.state = d.state; if (d.state.from !== P.me) apply(d.state); }
       paint();
     } catch (e) {
-      if (e.status === 404) { P.code = ""; keep(); P.box?.remove(); P.box = null; toast($t("같이 보기 방이 닫혔어요")); break; }
+      if (e.status === 404) { P.code = ""; keep(); P.box?.remove(); P.box = null; dispatchEvent(new Event("party")); toast($t("같이 보기 방이 닫혔어요")); break; }
       await new Promise((ok) => setTimeout(ok, 3000));
     }
   }
@@ -164,7 +168,9 @@ function panel(open) {
         <div class="py-react" role="group" aria-label="${$t("반응 보내기")}">${REACTS.map((e) => `<button class="ib" data-e="${e}">${e}</button>`).join("")}</div>
         <form class="py-say"><input maxlength="300" placeholder="${$t("메시지 보내기")}" aria-label="${$t("메시지 보내기")}"><button class="ib">${icon("right")}</button></form>
       </div></div>`);
+    if (onTV()) P.box.classList.add("folded");           // there it is a tab of the details (tvwatch.js), folded while that is not open
     document.body.append(P.box);
+    dispatchEvent(new Event("party"));
     $(".py-fold", P.box).onclick = () => P.box.classList.toggle("folded");
     $(".py-link", P.box).onclick = copyLink;
     $(".py-x", P.box).onclick = leave;
@@ -182,7 +188,7 @@ function panel(open) {
       api("/api/p/yt/party/update", { method: "POST", body: { code: P.code, me: P.me, say: text }, quiet: true }).catch((er) => toast(er.message));
     };
   }
-  if (open) P.box.classList.remove("folded");
+  if (open) onTV() ? dispatchEvent(new Event("partyopen")) : P.box.classList.remove("folded");
   paint();
 }
 

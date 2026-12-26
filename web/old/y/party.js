@@ -1,5 +1,5 @@
 import { $, esc, icon, api, local, toast, el } from "./util.js";
-import { player, navigate, popup, mi } from "./core.js";
+import { player, navigate, popup, mi, askText } from "./core.js";
 import { watchState as W } from "./watch.js";
 import { $t } from "./i18n.js";
 const P = { code: "", me: "", seq: 0, state: null, members: [], chat: [], box: null, polling: false, applying: 0, skew: 0, bound: false, reactAt: 0 };
@@ -25,10 +25,12 @@ async function myName() {
     if (d && d.user) n = d.user;
   } catch (e) {
   }
-  if (!n) n = (prompt($t("같이 볼 때 보일 이름")) || "").trim().slice(0, 30);
+  if (!n) n = (await askText($t("같이 볼 때 보일 이름"))).trim().slice(0, 30);
   if (n) local.set("party.name", n);
   return n || $t("손님");
 }
+const onTV = () => document.documentElement.classList.contains("tv");
+const partyBox = () => P.code ? P.box : null;
 const now = () => Date.now() / 1e3 + P.skew;
 const shareUrl = () => {
   var _a;
@@ -42,7 +44,7 @@ function partyMenu(anchor) {
   popup(anchor, mi("new", "add", $t("같이 보기 방 만들기")) + mi("join", "link", $t("코드로 들어가기")), async (a) => {
     if (a === "new") create();
     else if (a === "join") {
-      const code = (prompt($t("방 코드 6자리")) || "").trim().toUpperCase();
+      const code = (await askText($t("방 코드 6자리"))).trim().toUpperCase();
       if (code) join(code);
     }
   });
@@ -98,6 +100,7 @@ async function leave() {
   keep();
   (_a = P.box) == null ? void 0 : _a.remove();
   P.box = null;
+  dispatchEvent(new Event("party"));
   try {
     await api("/api/p/yt/party/update", { method: "POST", body: { code, me, leave: true }, quiet: true });
   } catch (e) {
@@ -136,6 +139,7 @@ async function poll() {
         keep();
         (_a = P.box) == null ? void 0 : _a.remove();
         P.box = null;
+        dispatchEvent(new Event("party"));
         toast($t("같이 보기 방이 닫혔어요"));
         break;
       }
@@ -216,7 +220,9 @@ function panel(open) {
         <div class="py-react" role="group" aria-label="${$t("반응 보내기")}">${REACTS.map((e) => `<button class="ib" data-e="${e}">${e}</button>`).join("")}</div>
         <form class="py-say"><input maxlength="300" placeholder="${$t("메시지 보내기")}" aria-label="${$t("메시지 보내기")}"><button class="ib">${icon("right")}</button></form>
       </div></div>`);
+    if (onTV()) P.box.classList.add("folded");
     document.body.append(P.box);
+    dispatchEvent(new Event("party"));
     $(".py-fold", P.box).onclick = () => P.box.classList.toggle("folded");
     $(".py-link", P.box).onclick = copyLink;
     $(".py-x", P.box).onclick = leave;
@@ -235,7 +241,7 @@ function panel(open) {
       api("/api/p/yt/party/update", { method: "POST", body: { code: P.code, me: P.me, say: text }, quiet: true }).catch((er) => toast(er.message));
     };
   }
-  if (open) P.box.classList.remove("folded");
+  if (open) onTV() ? dispatchEvent(new Event("partyopen")) : P.box.classList.remove("folded");
   paint();
 }
 let shown = 0;
@@ -261,5 +267,6 @@ function float(e) {
 }
 export {
   onWatch,
+  partyBox,
   partyMenu
 };

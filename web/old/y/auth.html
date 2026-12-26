@@ -47,6 +47,8 @@
   #codebtn:focus { border-color: var(--blue); outline: 3px solid var(--blue); outline-offset: 2px; }  /* seen from the sofa */
   #iv + .sso { margin-top: 16px; }
   .or { text-align: center; color: var(--fg2); font-size: 13px; margin: 16px 0 -6px; }
+  #back { margin-top: 10px; background: transparent; color: var(--fg); border: 1px solid var(--line); }
+  #back:focus { outline: 3px solid var(--blue); outline-offset: 2px; }
   .guest { text-align: center; margin: 14px 0 0; font-size: 14px; }
   .guest a { color: #3ea6ff; text-decoration: none; }
   [hidden] { display: none !important; }
@@ -160,7 +162,28 @@ ready.then(() => {
       return "/";
     }
   })();
-  const q = "?r=" + encodeURIComponent(back);
+  const adding = new URLSearchParams(location.search).get("add") === "1";
+  const notAdding = () => {
+    document.cookie = "th_add=; Path=/api/p/auth; Max-Age=0; SameSite=Lax";
+  };
+  const asked = adding && (new URLSearchParams(location.search).get("who") || "").replace(/[^12]/g, "");
+  const cancel = () => {
+    notAdding();
+    if (asked) try {
+      sessionStorage.setItem("yt.whoMust", asked);
+    } catch (e) {
+    }
+    location.replace(new URL(back, location.origin).href);
+  };
+  if (!adding) notAdding();
+  else addEventListener("keydown", (e) => {
+    const typing = /^(INPUT|SELECT)$/.test(e.target.tagName) && e.target.value;
+    if (e.keyCode === 461 || e.keyCode === 10009 || e.key === "GoBack" || e.key === "BrowserBack" || e.key === "Escape" && !typing) {
+      e.preventDefault();
+      cancel();
+    }
+  });
+  const q = "?r=" + encodeURIComponent(back) + (adding ? "&add=1" + (asked ? "&who=" + asked : "") : "");
   const approving = /^\/(activate|y\/activate\.html|api\/p\/auth\/app)([/?#]|$)/.test(back);
   const onTV = (() => {
     let s = "auto";
@@ -179,6 +202,7 @@ ready.then(() => {
     import("/y/codesignin.js").then((m) => m.codeView(document.querySelector(".card"), {
       back,
       tv: onTV,
+      onCancel: adding ? cancel : null,
       onClose: () => {
         $("main").hidden = false;
         codeBtn.focus();
@@ -190,6 +214,16 @@ ready.then(() => {
   };
   $("title").textContent = signup ? $t("계정 만들기") : $t("로그인");
   $("sub").textContent = $t("이 서버를 쓰려면 계정이 필요해요. 이메일 같은 개인정보는 받지 않아요.");
+  if (adding) {
+    if (!signup) $("title").textContent = $t("계정 추가");
+    $("sub").hidden = true;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.id = "back";
+    b.textContent = $t("취소");
+    b.onclick = cancel;
+    $("switch").before(b);
+  }
   $("lu").textContent = $t("사용자 이름");
   $("lp").textContent = $t("비밀번호");
   $("hu").textContent = signup ? $t("영문 소문자, 숫자, _ 로 3~24자") : "";
@@ -371,7 +405,7 @@ ready.then(() => {
   }).catch(() => {
   });
   fetch("/api/p/auth/me", { credentials: "same-origin" }).then((r) => r.json()).then((d) => {
-    if (d.guests && !approving) {
+    if (d.guests && !approving && !adding) {
       $("sub").textContent = optional();
       const g = document.createElement("p");
       g.className = "guest";
@@ -393,7 +427,7 @@ ready.then(() => {
       codeBtn.id = "codebtn";
       codeBtn.textContent = $t("코드로 로그인");
       codeBtn.onclick = openCode;
-      $("switch").before(codeBtn);
+      ($("back") || $("switch")).before(codeBtn);
       if (!FIRST_VISIT && (onTV || new URLSearchParams(location.search).get("code") === "1")) openCode();
     }
     if (!d.sso) return;

@@ -129,6 +129,7 @@ export function loadShaka() {
 // prefetch it in idle time after the home page is up (so a click starts at once)
 // (weak devices like TVs do not prefetch right away: the page freezes while it loads)
 const SAMSUNG_TV = /Tizen|SMART-TV.*Samsung/i.test(navigator.userAgent);
+// webOS plays these streams at normal speed only: it ignores playbackRate, and its media service refuses apps
 export const LG_TV = /Web0S|webOS/i.test(navigator.userAgent);
 export const TV_DEVICE = /TubeHausTV|HomeTubeTV|Android TV|GoogleTV|Google TV|AFT[A-Z]|BRAVIA|SMART-TV|SmartTV|HbbTV|Tizen|Web0S|webOS|TV Bro|Puffin.*TV|CrKey|AndroidTV/i.test(navigator.userAgent);
 // (TVs wait 6 s after the home page, so the first click does not wait either)
@@ -288,7 +289,8 @@ export class Player {
     // picked below; kept() waits for them too, a live stream doesn't ask it
     await modeReady;
     if (stopped()) return;
-    // LG TVs (webOS) too: Shaka stays at 0:00 there (#684); a stream their player doesn't start goes to Shaka after all.
+    // LG TVs (webOS) only for a video Shaka can't play there (stays at 0:00, #684, or 3014 again and again): their own
+    // player knows one quality, so Shaka comes first here. For this one video, not for the ones after it.
     // Samsung TVs (Tizen) once their MediaSource refused a video (Shaka's 3014 on the 2026 sets): ownPlayer, see onError.
     // iPhone and iPad: the device's own player (HLS) instead of Shaka. Shaka runs on ManagedMediaSource there, which starts
     // with a black picture (on iPadOS Chrome it stays black), has no Picture-in-Picture over other apps and no AirPlay
@@ -299,7 +301,8 @@ export class Player {
     // only a file with picture and sound together (an age-restricted video, #262): that one file, as a kept one
     const muxed = !info.liveNow && !(info.adaptiveFormats || []).length && (info.formatStreams || []).at(-1);
     if (!this.keptFile && muxed) this.keptFile = `/latest_version?id=${encodeURIComponent(info.videoId)}&itag=${encodeURIComponent(muxed.itag)}`;
-    let native = this.native = !!this.keptFile || ((LG_TV || this.ownPlayer || ((IPHONE || IPAD) && settings.nativeIphone)) && !(info.liveNow && !info.hlsUrl));
+    if (LG_TV && this.ownPlayer !== info.videoId) this.ownPlayer = false;
+    let native = this.native = !!this.keptFile || ((this.ownPlayer || ((IPHONE || IPAD) && settings.nativeIphone)) && !(info.liveNow && !info.hlsUrl));
     if (!native || this.keptFile) await this.init();
     if (stopped()) return;
     this.info = info;
@@ -377,7 +380,7 @@ export class Player {
     // (storage that can't be read, blocked or turned off, just has no pick)
     let pick = null;
     try { pick = readPick(sessionStorage.getItem("yt.speed")); } catch { }
-    this.rate = startRate(info.videoId, settings.speed, pick);
+    this.rate = LG_TV ? 1 : startRate(info.videoId, settings.speed, pick);
     this.rateLoading = false;
     this.video.defaultPlaybackRate = this.video.playbackRate = this.rate;
     this.startAudio();
@@ -509,9 +512,13 @@ export class Player {
   pickHeight(h) {
     // same height: 60 fps first -> a codec this device plays smoothly -> codecs that dropped frames last -> higher bitrate
     const fps = (t) => Math.round(t.frameRate || 0);
+    // A TV keeps the codecs it started with. For another one (AAC to Opus, for a few more bits) Shaka sets up the
+    // whole playback anew on LG TVs; right after the start that ended in error 3014 and no picture at all
+    const now = TV_DEVICE ? this.curTrack() : null;
+    const other = (t) => (now ? ((t.videoCodec || "").split(".")[0] !== (now.videoCodec || "").split(".")[0]) + (t.audioCodec !== now.audioCodec) : 0);
     const ts = this.tracks().filter((t) => Q(t) === h).sort((a, b) =>
       fps(b) - fps(a) || (this.badCodec.has(a.videoCodec) - this.badCodec.has(b.videoCodec)) ||
-      (this.smooth.get(b.id) || 0) - (this.smooth.get(a.id) || 0) || b.bandwidth - a.bandwidth);
+      (this.smooth.get(b.id) || 0) - (this.smooth.get(a.id) || 0) || other(a) - other(b) || b.bandwidth - a.bandwidth);
     return ts[0];
   }
   async rateTracks() {
@@ -601,9 +608,19 @@ export class Player {
     // When many frames drop (the device struggles with this codec) switch to another codec at the same height and frame rate. The quality stays.
     clearInterval(this.dropT);
     if (LG_TV && this.native && !this.live) { this.nativeWatch(); return; }
-    let last = null, bad = 0, stuck = 0;
+    let last = null, bad = 0, stuck = 0, from = null, still = 0;
     this.dropT = setInterval(() => {
       const v = this.video, q = v.getVideoPlaybackQuality?.();
+      // An LG TV that has the first seconds and never starts them (#684): its own player takes this video
+      if (LG_TV && !this.live && !this.ownPlayer && this.info && from !== false && !v.paused && !v.seeking) {
+        const b = v.buffered, has = b.length && b.end(b.length - 1) - v.currentTime > 3;
+        if (from != null && v.currentTime !== from) from = false;
+        else if (from == null) from = v.currentTime;
+        else if (has && ++still >= 4) {
+          this.ownPlayer = this.info.videoId;
+          return this.on.reload?.(this.info.videoId, v.currentTime);
+        }
+      }
       if (!q || v.paused || !this.info || this.lockH == null) { last = q; stuck = 0; return; }
       // Not a single new frame for 8 s while seconds of video wait in the buffer: the decoder took the track and
       // gives nothing back (4K AV1 on some GPUs that say they play it smoothly). Another codec at the same
@@ -1417,12 +1434,14 @@ export class Player {
       const auds = this.audioOpts();
       const sleepTxt = this.sleepAt === -1 ? $t("동영상 끝날 때") : this.sleepAt ? $t("{0}분", Math.ceil((this.sleepAt - Date.now()) / 60000)) : $t("사용 안함");
       return [
-        tog("ambient", "ambient", $t("앰비언트 모드"), settings.ambient),
+        // the glow is behind the video: on a TV that fills the screen there is nothing of it to see
+        document.documentElement.classList.contains("tv") ? "" : tog("ambient", "ambient", $t("앰비언트 모드"), settings.ambient),
         caps.length ? row("go:cc", "cc", `${$t("자막 ({0})", caps.length)}`, this.capTrack ? esc(this.capTrack.label) : $t("사용 안함")) : "",
-        row("go:speed", "speed", $t("재생 속도"), v.playbackRate === 1 ? $t("표준") : v.playbackRate + ""),
+        LG_TV ? "" : row("go:speed", "speed", $t("재생 속도"), v.playbackRate === 1 ? $t("표준") : v.playbackRate + ""),
         this.native || (this.live && !this.tracks().length) ? "" : row("go:quality", "tune", $t("화질"), this.qLabel(t)),
         auds.length > 1 ? row("go:audio", "audio", $t("오디오 트랙"), esc(this.curAudio()?.label || "")) : "",
         row("go:sleep", "timer", $t("수면 타이머"), sleepTxt),
+        tog("autoplay", "next", $t("자동재생"), settings.autoplay),
         tog("loop", "loop", $t("반복 재생"), v.loop),
         tog("stats", "info", $t("전문가용 통계"), this.statsOn),
       ].join("");
@@ -1463,6 +1482,12 @@ export class Player {
     const v = this.video;
     if (a.startsWith("go:")) return this.openMenu(a.slice(3));
     if (a === "ambient") { settings.ambient = !settings.ambient; this.on.ambient?.(); return this.openMenu("main"); }
+    if (a === "autoplay") {
+      settings.autoplay = !settings.autoplay;
+      document.querySelectorAll(".autosw input").forEach((x) => (x.checked = settings.autoplay));   // the one beside the video
+      this.setIcons();
+      return this.openMenu("main");
+    }
     if (a === "loop") { v.loop = !v.loop; this.flash(v.loop ? $t("반복 재생 켜짐") : $t("반복 재생 꺼짐")); return this.openMenu("main"); }
     if (a === "stats") { this.statsOn = !this.statsOn; this.q(".ytp-stats").classList.toggle("show", this.statsOn); return this.closeMenu(); }
     if (a === "speed") { v.playbackRate = +val; this.flash(val + "x"); return this.closeMenu(); }
@@ -1536,7 +1561,8 @@ export class Player {
     if (!ts.length) return;
     // the same height, then the same video codec, then the highest frame rate and bitrate
     const best = ts.sort((a, b) => (Math.abs(Q(a) - h) - Math.abs(Q(b) - h)) ||
-      ((b.videoCodec === cur?.videoCodec) - (a.videoCodec === cur?.videoCodec)) || fps(b) - fps(a) || b.bandwidth - a.bandwidth)[0];
+      ((b.videoCodec === cur?.videoCodec) - (a.videoCodec === cur?.videoCodec)) ||
+      (TV_DEVICE ? (b.audioCodec === cur?.audioCodec) - (a.audioCodec === cur?.audioCodec) : 0) || fps(b) - fps(a) || b.bandwidth - a.bandwidth)[0];
     if (cur && best.id === cur.id) return;
     this.sp.selectVariantTrack(best, true, 4);
     this.syncQualityLabel?.();
@@ -1637,8 +1663,9 @@ export class Player {
     if (this.retriedAt && Date.now() - this.retriedAt > 60000) this.retried = 0;
     // Samsung's 2026 TVs refuse some videos in MediaSource (3014), and would again on every try: the TV's own player
     // then, from the same place, for the rest of the visit
-    if (SAMSUNG_TV && d.category === 3 && !this.ownPlayer && this.info) {
-      this.ownPlayer = true;
+    // An LG TV: when trying again hasn't helped, and for this video only
+    if ((SAMSUNG_TV || (LG_TV && this.retried >= 2)) && d.category === 3 && !this.ownPlayer && this.info) {
+      this.ownPlayer = this.info.videoId;
       return this.on.reload?.(this.info.videoId, this.video.currentTime);
     }
     if (this.info && this.retried < 2 && (d.code === 1001 || d.code === 1002 || d.code === 3016 || d.category === 3)) {
@@ -1665,12 +1692,15 @@ export class Player {
     // drawing (progress bar, captions) runs in rAF only while the page is visible,
     // skipping, the sleep timer and the clock run on a timer so they work with the screen off (background playback)
     let lastStats = 0;
+    this.tv = document.documentElement.classList.contains("tv");
     const draw = () => {
       // no video: look again in a quarter second instead of running every frame for nothing
       if (!this.info) { setTimeout(() => requestAnimationFrame(draw), 250); return; }
-      requestAnimationFrame(draw);
-      const now = performance.now();
-      if (this.root.classList.contains("ctl") || this.scrubbing || this.mode === "mini" || this.mode === "shorts") this.paintProgress(this.hoverT);
+      const now = performance.now(), open = this.root.classList.contains("ctl") || this.scrubbing;
+      // a TV's small processor: ten pictures a second are plenty for captions and a clock, only seeking needs them all
+      if (!this.tv || this.scrubbing) requestAnimationFrame(draw);
+      else setTimeout(() => requestAnimationFrame(draw), this.video.paused && !open ? 250 : 100);
+      if (open || this.mode === "mini" || this.mode === "shorts") this.paintProgress(this.hoverT);
       this.renderCaption();
       if (this.statsOn && now - lastStats > 500) { lastStats = now; this.renderStats(); }
     };
@@ -1761,6 +1791,7 @@ export class Player {
 
   // ------------------------------------------------------------ ambient mode (video colours glowing behind it)
   ambientTo(canvas) {
+    if (document.documentElement.classList.contains("tv")) return;
     this.ambCanvas = canvas;
     if (this.ambT) return;
     this.ambT = setInterval(() => {

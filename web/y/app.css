@@ -2134,3 +2134,47 @@ html[dir="rtl"].tv body[data-route="watch"] { padding-right: 0; }
 /* text from YouTube and from people (descriptions, comments, posts) is laid out paragraph by paragraph in its own
    direction: an English comment under an Arabic interface (or an Arabic one under an English) reads as written */
 .w-dtext, .cm-text, .post .pc, .about, .pl-desc { unicode-bidi: plaintext; text-align: start; }
+
+/* ================================================= several people in one browser (y/people.js) */
+html.who-wait body > :not(#who) { visibility: hidden; }
+body.who-open { overflow: hidden; }
+.face { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 50%; background: var(--chip); color: #0f766e; font-weight: 700; line-height: 1; }
+html[data-theme="dark"] .face { background: var(--chip-h); color: #2dd4bf; }
+.face .ic { width: 50%; height: 50%; }
+html #acct .face, html #popup .face.on, html #mguide .me .face { background: #2dd4bf; color: #0f0f0f; }
+#acct .face { font-size: 13px; }
+#popup .face { width: 28px; height: 28px; font-size: 11px; margin: 0 -2px; }
+#popup .face .ic { width: 18px; height: 18px; color: inherit; }
+#popup .mi .chk { margin-left: auto; }
+[dir="rtl"] #popup .mi .chk { margin-left: 0; margin-right: auto; }
+#who { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 3000; display: flex; flex-direction: column; align-items: center; overflow-y: auto; padding: 32px 16px; background: var(--bg); color: var(--fg); }
+#who h1 { margin: auto 0 0; padding-bottom: 36px; font-size: 30px; font-weight: 600; text-align: center; }
+#who .who-row { display: flex; flex-wrap: wrap; justify-content: center; margin-bottom: auto; }
+#who button { width: 136px; margin: 0 6px 16px; padding: 12px 8px; display: flex; flex-direction: column; align-items: center; border: 0; background: none; color: var(--fg2); font: inherit; font-size: 16px; cursor: pointer; }
+#who .face { width: 96px; height: 96px; font-size: 36px; }
+#who .nm { max-width: 100%; margin-top: 14px; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+#who button:hover, #who button:focus { color: var(--fg); }
+#who button:focus { outline: none; }
+#who button:focus .face { background: #fff; color: #0f0f0f; box-shadow: 0 0 0 4px var(--bg), 0 0 0 8px #14b8a6; }
+html[data-theme="light"] #who button:focus .face { background: #0f766e; color: #fff; }
+html.tv #who h1 { font-size: 46px; padding-bottom: 56px; }
+html.tv #who button { width: 220px; margin: 0 14px 28px; padding: 14px; font-size: 24px; }
+html.tv #who .face { width: 150px; height: 150px; font-size: 56px; }
+html.tv #who button:focus .face { box-shadow: 0 0 0 5px var(--bg), 0 0 0 10px #2dd4bf; }
+
+html:not(.tv) .tvb, .ytp.shorts .tvb, .ytp.shorts .tvb-h, .ytp.shorts .tvb-tm, .ytp.shorts .tvb-hint { display: none; }
+#who button:hover:not(:focus) .face { box-shadow: 0 0 0 4px var(--bg), 0 0 0 8px rgba(255,255,255,.45); }
+html.tv-wait body { visibility: hidden; }
+/* an account's picture (y/faces.js) */
+html .face.pic { background: none; color: #fff !important; overflow: hidden; }
+.face.pic svg { width: 58%; height: 58%; fill: currentColor; }
+.face.pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#who button:focus .face.pic, html[data-theme="light"] #who button:focus .face.pic { color: #fff; }
+#mguide button:focus .face.pic { color: #fff; }
+.sx-acct > .face { width: 44px; height: 44px; font-size: 16px; }
+.faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 10px; margin: 8px 0 16px; justify-items: center; }
+.faces button { width: 64px; height: 64px; padding: 4px; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.faces .face { width: 100%; height: 100%; font-size: 21px; }
+.faces button.on { box-shadow: 0 0 0 2px var(--fg2); }
+.faces button:hover { box-shadow: 0 0 0 3px var(--line); }
+.faces button:focus-visible, html.tv .faces button:focus { outline: none; box-shadow: 0 0 0 3px #14b8a6; }

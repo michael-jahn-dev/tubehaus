@@ -73,6 +73,12 @@ if (l !== "ko") {
 <link rel="modulepreload" href="/y/recommendation-language.js">
 <link rel="modulepreload" href="/y/video-aspect.js">
 <link rel="modulepreload" href="/y/tv.js">
+<link rel="modulepreload" href="/y/tvwatch.js">
+<link rel="modulepreload" href="/y/tvhome.js">
+<link rel="modulepreload" href="/y/people.js">
+<link rel="modulepreload" href="/y/faces.js">
+<link rel="modulepreload" href="/y/bell.js">
+<link rel="modulepreload" href="/y/party.js">
 <link rel="modulepreload" href="/y/dearrow.js">
 <link rel="modulepreload" href="/y/cast.js">
 <link rel="modulepreload" href="/y/lang/en.js">
@@ -107,6 +113,23 @@ if (!Element.prototype.replaceChildren) Element.prototype.replaceChildren = func
   if (s.calm) document.documentElement.classList.add("calm");
   if (s.hideMusic) document.documentElement.classList.add("no-music");
   if (s.hideShorts) document.documentElement.classList.add("no-shorts");
+  if (s.tv !== "off" && (s.tv === "on" || localStorage.getItem("yt.isTV") || /Web0S|webOS|Tizen/i.test(navigator.userAgent))) {
+    document.documentElement.classList.add("tv", "tv-wait");
+    var c = document.createElement("link");
+    c.rel = "stylesheet";
+    c.id = "tvcss";
+    c.href = "/y/tv.css?v=__V__";
+    document.head.appendChild(c);
+    setTimeout(function() {
+      document.documentElement.classList.remove("tv-wait");
+    }, 6e3);
+  }
+  if (sessionStorage.getItem("yt.whoMust") || localStorage.getItem("yt.whoAsk") && !sessionStorage.getItem("yt.whoAsked") && location.pathname !== "/watch") {
+    document.documentElement.classList.add("who-wait");
+    setTimeout(function() {
+      document.documentElement.classList.remove("who-wait");
+    }, 1e4);
+  }
   if (s.hideLogo) document.documentElement.classList.add("no-logo");
   if (s.lang === "ar") document.documentElement.dir = "rtl";
 } catch (e) {

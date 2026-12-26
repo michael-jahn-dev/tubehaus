@@ -528,7 +528,7 @@ var stdin_default = {
   "좋아요": "Beğen",
   "좋아요 표시한 동영상": "Beğenilen videolar",
   "지금 뜨는 실시간": "şu an canlı",
-  "지금 재생": "Şimdi oynatılıyor",
+  "지금 재생": "Şimdi oynat",
   "지난 1시간": "Son saat",
   "지우기": "Temizle",
   "짧은 메뉴": "Kısa menü",
@@ -957,7 +957,22 @@ var stdin_default = {
   "없는 계정 이름": "Bilinmeyen hesap adı",
   "{0} 계정과 그 구독, 기록, 재생목록을 모두 지울까요? 되돌릴 수 없어요.": "{0} hesabı abonelikleri, geçmişi ve oynatma listeleriyle silinsin mi? Bu geri alınamaz.",
   "{0}의 비밀번호를 새로 정할까요? 모든 기기에서 로그아웃돼요.": "{0} için yeni şifre belirlensin mi? Tüm cihazlardan çıkış yapılır.",
-  "{0}을(를) 모든 기기에서 로그아웃시킬까요?": "{0} tüm cihazlardan çıkarılsın mı?"
+  "{0}을(를) 모든 기기에서 로그아웃시킬까요?": "{0} tüm cihazlardan çıkarılsın mı?",
+  "누가 볼까요?": "Kim izliyor?",
+  "계정 추가": "Hesap ekle",
+  "정보": "Bilgi",
+  "자세히": "Ayrıntılar",
+  "속도": "Hız",
+  "설명 · 댓글 · 채널": "Açıklama, yorumlar ve kanal",
+  "설명이 없어요": "Açıklama yok",
+  "{0}의 사진": "{0} için resim",
+  "이름 첫 글자": "İlk harf",
+  "사진 {0}": "Resim {0}",
+  "파일에서…": "Dosyadan…",
+  "사진을 열 수 없어요": "Resim açılamadı",
+  "동영상에서 확인을 길게 누르면 메뉴가 열려요": "Menüsünü açmak için bir videoda OK'i basılı tutun",
+  "서버에 연결할 수 없어요. 네트워크를 확인하고 다시 시도하세요": "Sunucuya ulaşılamıyor. Ağı kontrol edip yeniden deneyin",
+  "모두 읽음으로 표시": "Tümünü okundu işaretle"
 };
 export {
   stdin_default as default

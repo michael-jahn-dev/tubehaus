@@ -528,7 +528,7 @@ var stdin_default = {
   "좋아요": "Suka",
   "좋아요 표시한 동영상": "Video yang disukai",
   "지금 뜨는 실시간": "langsung sekarang",
-  "지금 재생": "Sedang diputar",
+  "지금 재생": "Putar sekarang",
   "지난 1시간": "Satu jam terakhir",
   "지우기": "Hapus",
   "짧은 메뉴": "Menu singkat",
@@ -957,7 +957,22 @@ var stdin_default = {
   "없는 계정 이름": "Nama akun tidak dikenal",
   "{0} 계정과 그 구독, 기록, 재생목록을 모두 지울까요? 되돌릴 수 없어요.": "Hapus akun {0} beserta langganan, riwayat, dan playlistnya? Ini tidak bisa dibatalkan.",
   "{0}의 비밀번호를 새로 정할까요? 모든 기기에서 로그아웃돼요.": "Tetapkan sandi baru untuk {0}? Akunnya akan keluar dari semua perangkat.",
-  "{0}을(를) 모든 기기에서 로그아웃시킬까요?": "Keluarkan {0} dari semua perangkat?"
+  "{0}을(를) 모든 기기에서 로그아웃시킬까요?": "Keluarkan {0} dari semua perangkat?",
+  "누가 볼까요?": "Siapa yang menonton?",
+  "계정 추가": "Tambah akun",
+  "정보": "Info",
+  "자세히": "Detail",
+  "속도": "Kecepatan",
+  "설명 · 댓글 · 채널": "Deskripsi, komentar, dan channel",
+  "설명이 없어요": "Tidak ada deskripsi",
+  "{0}의 사진": "Gambar untuk {0}",
+  "이름 첫 글자": "Huruf pertama",
+  "사진 {0}": "Gambar {0}",
+  "파일에서…": "Dari file…",
+  "사진을 열 수 없어요": "Gambar tidak dapat dibuka",
+  "동영상에서 확인을 길게 누르면 메뉴가 열려요": "Tahan OK pada video untuk membuka menunya",
+  "서버에 연결할 수 없어요. 네트워크를 확인하고 다시 시도하세요": "Server tidak dapat dihubungi. Periksa jaringan lalu coba lagi",
+  "모두 읽음으로 표시": "Tandai semua sudah dibaca"
 };
 export {
   stdin_default as default

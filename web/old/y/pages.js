@@ -1,5 +1,7 @@
-import { $, $$, el, esc, icon, api, lib, settings, local, toast, incognito, fmtTime, fmtViews, ago, thumb, normVideo, pickThumb, localUrl, safeHtml, linkify, dropCache, PUBLIC, INSTANCE_PUBLIC, GUEST, signOut, localLibrary, IPHONE, IPAD, siteName, KEEP, kept, modeReady, SERVER_SETTINGS, SERVER_VERSION, STREAM_SERVERS, releaseUrl } from "./util.js";
-import { state, card, metaLine, chAvatar, channelCard, playlistCard, norm, remember, known, fillProgress, clearWatchedCache, infinite, avatar, subBtn, isSub, navigate, popup, mi, videoMenu, dialog, loadLib, setList, pageCleanup, renderGuideSubs, blockChannel, hideVideos, hideImported, hiddenSettled, confirmDialog, refresh } from "./core.js";
+import { face, faceDialog } from "./faces.js";
+import { signedOut } from "./people.js";
+import { $, $$, el, esc, icon, api, lib, settings, local, toast, incognito, fmtTime, fmtViews, fmtCount, ago, thumb, normVideo, pickThumb, localUrl, safeHtml, linkify, dropCache, PUBLIC, INSTANCE_PUBLIC, GUEST, signOut, localLibrary, IPHONE, IPAD, siteName, KEEP, kept, modeReady, SERVER_SETTINGS, SERVER_VERSION, STREAM_SERVERS, releaseUrl } from "./util.js";
+import { state, card, metaLine, chAvatar, channelCard, playlistCard, norm, remember, known, fillProgress, clearWatchedCache, infinite, avatar, subBtn, isSub, navigate, popup, mi, videoMenu, dialog, loadLib, setList, pageCleanup, renderGuideSubs, blockChannel, hideVideos, hideImported, hiddenSettled, confirmDialog, refresh, askText } from "./core.js";
 import { SB_CATS } from "./player.js";
 import { SPEEDS } from "./speed.js";
 import { $t, LANG, LANGS, LOCALE, REGION, fmtShort, langLabel } from "./i18n.js";
@@ -296,23 +298,21 @@ async function search(page, m, alive) {
   const ranged = f.min_views !== "" || f.max_views !== "";
   const localMode = ranged || LOCAL_SORTS.has(f.sort);
   if (localMode) f.type = "video";
+  const tv = document.documentElement.classList.contains("tv");
   const query = (nf) => {
     const u = new URLSearchParams({ search_query: q });
     for (const [k, v] of Object.entries(nf)) {
       const s = Array.isArray(v) ? v.join(",") : v;
       if (s !== "" && !(k === "type" && s === "all") && !(k === "sort" && s === "relevance")) u.set(k, s);
     }
-    u.set("filters", "1");
+    if (!tv) u.set("filters", "1");
     return "/results?" + u;
   };
-  const open = sp.get("filters") === "1";
+  const open = sp.get("filters") === "1" && !tv;
   const active = (f.date ? 1 : 0) + (f.type !== "all" ? 1 : 0) + (f.duration ? 1 : 0) + f.features.length + (f.sort !== "relevance" ? 1 : 0) + (ranged ? 1 : 0);
-  page.innerHTML = `<div class="search-page"><div class="sp-top"><button class="pill ghost filt" aria-expanded="${open}">${$t("{0} 필터{1}", icon("tune"), active ? ` (${active})` : "")}</button></div>
-    <div class="filters"${open ? "" : " hidden"}></div><p class="search-note" role="status" hidden></p><div class="results"></div><button class="pill search-more" hidden>${$t("결과 더 불러오기")}</button></div>`;
-  const filt = $(".filters", page);
-  filt.innerHTML = Object.entries(FILTERS).map(([k, [title, opts]]) => `<div class="fcol"><h4>${title}</h4>${opts.map(([v, l]) => {
-    const on = k === "features" ? f.features.includes(v) : f[k] === v;
-    const nf = { ...f, features: [...f.features] };
+  const picked = (o, k, v) => {
+    const on = k === "features" ? o.features.includes(v) : o[k] === v;
+    const nf = { ...o, features: [...o.features] };
     if (k === "features") nf.features = on ? nf.features.filter((x) => x !== v) : [...nf.features, v];
     else nf[k] = on && v && k !== "type" && k !== "sort" ? "" : v;
     if (k === "type" && !["all", "video"].includes(v)) {
@@ -320,7 +320,15 @@ async function search(page, m, alive) {
       if (LOCAL_SORTS.has(nf.sort)) nf.sort = "relevance";
     }
     if (LOCAL_SORTS.has(nf.sort) || nf.min_views !== "" || nf.max_views !== "") nf.type = "video";
-    return `<a href="${esc(query(nf))}" data-nav class="${on ? "on" : ""}">${l}${on && v && k !== "type" && k !== "sort" ? " " + icon("close") : ""}</a>`;
+    return nf;
+  };
+  const words = tv ? `<button class="sp-q" aria-label="${$t("검색")}: ${esc(q)}">${icon("search")}<span dir="auto">${esc(q)}</span>${icon("keyboard")}</button>` : "";
+  page.innerHTML = `<div class="search-page"><div class="sp-top">${words}<button class="pill ghost filt" aria-expanded="${open}">${$t("{0} 필터{1}", icon("tune"), active ? ` (${active})` : "")}</button></div>
+    <div class="filters"${open ? "" : " hidden"}></div><p class="search-note" role="status" hidden></p><div class="results"></div><button class="pill search-more" hidden>${$t("결과 더 불러오기")}</button></div>`;
+  const filt = $(".filters", page);
+  filt.innerHTML = Object.entries(FILTERS).map(([k, [title, opts]]) => `<div class="fcol"><h4>${title}</h4>${opts.map(([v, l]) => {
+    const on = k === "features" ? f.features.includes(v) : f[k] === v;
+    return `<a href="${esc(query(picked(f, k, v)))}" data-nav class="${on ? "on" : ""}">${l}${on && v && k !== "type" && k !== "sort" ? " " + icon("close") : ""}</a>`;
   }).join("")}</div>`).join("") + `<form class="view-range fcol"><h4>${$t("조회수 범위")}</h4>
     <label>${$t("최소 조회수")}<input name="min_views" type="number" min="0" step="1" inputmode="numeric" value="${f.min_views}" placeholder="0"></label>
     <label>${$t("최대 조회수")}<input name="max_views" type="number" min="0" step="1" inputmode="numeric" value="${f.max_views}" placeholder="${esc($t("제한 없음"))}"></label>
@@ -340,6 +348,12 @@ async function search(page, m, alive) {
     filt.hidden = !filt.hidden;
     e.currentTarget.setAttribute("aria-expanded", String(!filt.hidden));
   };
+  if (tv) import("./tvhome.js").then((m2) => {
+    if (!alive()) return;
+    $(".sp-q", page).onclick = (e) => m2.openSearch(e.currentTarget);
+    const views = [$t("최소 조회수"), [["", $t("전체")], ...[1e4, 1e5, 1e6].map((n) => [String(n), fmtCount(n) + "+"])]];
+    $(".filt", page).onclick = () => m2.filterDialog(FILTERS, f, views, picked, (nf) => navigate(query(nf)));
+  });
   const box = $(".results", page), note = $(".search-note", page), more = $(".search-more", page);
   box.innerHTML = skelRows();
   let pg = 1;
@@ -709,6 +723,27 @@ async function playlist(page, m, alive, restoring) {
     $(".pl-hero .s", page).textContent = heroLine();
     fillProgress(page);
   };
+  const unlisted = (e) => {
+    var _a2;
+    if (!alive() || e.detail.list !== ((_a2 = $(".plpage", page)) == null ? void 0 : _a2.dataset.pl)) return;
+    const i = p.videos.findIndex((v) => v.id === e.detail.id), at = document.activeElement;
+    if (i < 0) return;
+    const had = at === document.body || rows.contains(at), y = scrollY;
+    p.videos = p.videos.filter((v) => v.id !== e.detail.id);
+    if (p.count) p.count--;
+    if (!p.videos.length) return navigate(location.pathname + location.search, { replace: true });
+    rows.innerHTML = p.videos.map(row).join("");
+    $(".pl-hero .s", page).textContent = heroLine();
+    const f = p.videos[0], img = thumb(f.id);
+    $$(".pl-cover, .pl-btns a.white", page).forEach((a) => a.href = `/watch?v=${f.id}${ctxParam(f, 0)}`);
+    $(".pl-cover img", page).src = img;
+    $(".pl-hero", page).style.setProperty("--cover", `url('${img}')`);
+    fillProgress(page);
+    scrollTo(0, y);
+    if (had && document.documentElement.classList.contains("tv")) $$(".plrow .th", rows)[Math.min(i, p.videos.length - 1)].focus({ preventScroll: true });
+  };
+  addEventListener("unlisted", unlisted);
+  pageCleanup.push(() => removeEventListener("unlisted", unlisted));
   if (p.ready && p.videos.length) {
     p.ready.then(() => {
       var _a2;
@@ -764,7 +799,7 @@ async function playlist(page, m, alive, restoring) {
     navigate("/feed/playlists", { replace: true });
   });
   (_h = $(".ren", page)) == null ? void 0 : _h.addEventListener("click", async () => {
-    const t = prompt($t("새 이름"), p.title);
+    const t = await askText($t("새 이름"), p.title);
     if (!t || !t.trim()) return;
     const r = await lib("pl/rename", { method: "POST", body: { id, title: t.trim() } });
     state.lib.playlists[id] = r.playlist;
@@ -873,7 +908,7 @@ async function channelsMgr(page) {
     });
     const nb = $(".grp-new", page);
     if (nb) nb.onclick = async () => {
-      const n = (prompt($t("새 그룹 이름")) || "").trim().slice(0, 100);
+      const n = (await askText($t("새 그룹 이름"))).trim().slice(0, 100);
       if (!n) return;
       if (!(state.lib.groups || []).some((g) => g.name === n)) await saveGroups([...state.lib.groups || [], { name: n, channels: [] }]);
       draw();
@@ -1160,7 +1195,7 @@ async function playlists(page) {
     navigate(b.dataset.on ? `/playlist?list=${encodeURIComponent(id)}` : "/feed/playlists", { replace: !b.dataset.on });
   });
   $(".newpl", page).onclick = async () => {
-    const t = prompt($t("새 재생목록 이름"));
+    const t = await askText($t("새 재생목록 이름"));
     if (!t || !t.trim()) return;
     const r = await lib("pl/new", { method: "POST", body: { title: t.trim() } });
     state.lib.playlists[r.id] = r.playlist;
@@ -1256,7 +1291,7 @@ function settingsPage(page) {
       ${row($t("어두울 때"), seg("themeDark", [["dark", $t("어두운 테마"), "dark"], ["spatial", $t("유리 테마"), "sparkle"]]), "", "wide sx-systh" + (S.theme === "system" ? "" : " off"))}
       ${row($t("디자인"), seg("look", [["2", "TubeHaus 1.5", "sparkle"], ["1", $t("기본"), "tune"]]), $t("유리 테마에서는 기본 디자인이에요"), "wide")}
       ${tog("smart", $t("이 영상 한눈에"), $t("영상 아래에 자주 나오는 말과 중요한 순간 · 이 브라우저에서 자막으로 만들어요"))}
-      ${tog("ambient", $t("앰비언트 모드"), $t("영상 색이 플레이어 뒤로 은은하게 번져요 (어두운 테마)"))}
+      ${document.documentElement.classList.contains("tv") ? "" : tog("ambient", $t("앰비언트 모드"), $t("영상 색이 플레이어 뒤로 은은하게 번져요 (어두운 테마)"))}
       ${PUBLIC ? "" : tog("trTitles", $t("제목 번역"), $t("다른 글자로 쓰인 영상 제목을 내 언어로 보여줘요. 제목이 이 서버를 거쳐 번역기(구글)로 가요"))}
       ${tog("hideMusic", $t("음악 탭 숨기기"))}
       ${tog("hideShorts", $t("쇼츠 숨기기"), $t("쇼츠 탭과 쇼츠 영상을 어디에도 보여주지 않아요"))}
@@ -1475,11 +1510,11 @@ function settingsPage(page) {
   };
   api("/api/p/auth/me", { quiet: true }).then((d) => {
     if (!(d == null ? void 0 : d.accounts) || !d.user) return;
-    const r = el(`<div class="sx-row sx-acct"><span class="sx-tx"><b>${esc($t("{0} 으로 로그인했어요", d.user))}</b></span>${d.sso && !d.sso_linked ? `<a class="pill ghost" href="/api/p/auth/oidc?link=1&r=%2Fsettings">${esc($t("{0} 연결", d.sso))}</a>` : ""}${d.code_sign_in ? `<a class="pill ghost" href="/activate">${esc($t("TV나 다른 기기 로그인"))}</a>` : ""}<button class="pill ghost chpw">${$t("비밀번호 바꾸기")}</button><button class="pill ghost signins">${$t("최근 로그인")}</button><button class="pill ghost logout">${$t("로그아웃")}</button>${INSTANCE_PUBLIC ? `<button class="pill ghost delacct">${$t("계정 삭제")}</button>` : ""}</div>`);
+    const r = el(`<div class="sx-row sx-acct">${face(d.user)}<span class="sx-tx"><b>${esc($t("{0} 으로 로그인했어요", d.user))}</b></span>${d.sso && !d.sso_linked ? `<a class="pill ghost" href="/api/p/auth/oidc?link=1&r=%2Fsettings">${esc($t("{0} 연결", d.sso))}</a>` : ""}${d.code_sign_in ? `<a class="pill ghost" href="/activate">${esc($t("TV나 다른 기기 로그인"))}</a>` : ""}<button class="pill ghost chpic">${esc($t("{0}의 사진", d.user))}</button><button class="pill ghost chpw">${$t("비밀번호 바꾸기")}</button><button class="pill ghost signins">${$t("최근 로그인")}</button><button class="pill ghost logout">${$t("로그아웃")}</button></div>`);
     $("#sx-data .sx-rows", page).prepend(r);
+    $(".chpic", r).onclick = () => faceDialog();
     $(".logout", r).onclick = async () => {
-      await signOut().catch((err) => toast(err.message));
-      location.href = "/login";
+      signedOut(await signOut().catch(() => null));
     };
     $(".signins", r).onclick = async () => {
       let list = [];
@@ -1505,8 +1540,7 @@ function settingsPage(page) {
       $(".all-out", box).onclick = async () => {
         if (!await confirmDialog($t("이 기기를 포함한 모든 기기, TV, 앱에서 로그아웃할까요?"), $t("모두 로그아웃"))) return;
         try {
-          await signOut({ all: true });
-          location.href = "/login";
+          signedOut(await signOut({ all: true }));
         } catch (err) {
           toast(err.message);
         }

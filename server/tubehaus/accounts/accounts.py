@@ -1,4 +1,5 @@
 """Accounts: sign-up, sign-in and sessions."""
+import base64
 import hashlib
 import hmac
 import os
@@ -11,7 +12,7 @@ from ..core import base
 from ..core.base import STATE
 from ..core.logs_caches import log
 from ..captions.ytdlp import jload, jsave
-from ..library.library import YTLIB, _shorts_file, _ytlib_file, yt_lock
+from ..library.library import YTLIB, _shorts_file, _udir, _ytlib_file, yt_lock
 from ..recommend.shorts import SHORTS, sh_lock
 
 # ---------- accounts: sign-up required on a public instance ----------
@@ -88,6 +89,92 @@ def session_user(token):
         return None
     u = jload(USERS, {}).get(user)
     return user if u and str(u.get("gen", 0)) == gen else None
+
+
+# Several people in one browser (a shared TV): their sessions side by side in one more HttpOnly cookie, so switching
+# asks for nothing again. COOKIE stays the one in use; PEOPLE is only there with two or more people signed in, and
+# holds all of them. Someone is added only when the page asked for it (ADD_COOKIE, "Add account"): any other sign-in
+# replaces the session before it, as ever.
+PEOPLE_COOKIE = "th_people"
+ADD_COOKIE = "th_add"
+PEOPLE_MAX = 8
+SESSION_RENEW = 86400        # a session in use is made new once a day, so a TV that is used stays signed in
+
+
+def people_read(value):
+    """[(user, token)] of PEOPLE_COOKIE's sessions that are still good, each person once"""
+    out = {}
+    for tok in str(value or "").split("~")[:PEOPLE_MAX]:
+        user = tok and session_user(tok)
+        if user:
+            out.setdefault(user, tok)
+    return list(out.items())
+
+
+# An account's picture (Settings, "Who's watching?"): one of the built-in ones, "b:0" … as in the apps, or a photo,
+# "f:<when>", in its own directory. The page makes the photo small and square before it sends it; what arrives is
+# only ever kept and sent back as the picture type its first bytes say, never as anything a browser would run.
+FACE_BUILT_IN = 10
+FACE_MAX = 300_000
+FACE_TYPES = ((b"\xff\xd8\xff", "image/jpeg"), (b"\x89PNG\r\n\x1a\n", "image/png"))
+
+
+def face_type(data):
+    return next((t for sig, t in FACE_TYPES if data.startswith(sig)), None)
+
+
+def face_of(user):
+    f = str((jload(USERS, {}).get(user) or {}).get("face") or "")
+    return f if re.fullmatch(r"b:[0-9]|f:[0-9]{1,16}", f) else ""
+
+
+def face_file(user):
+    d = _udir(user)
+    return f"{d}/face" if d else None
+
+
+def face_set(user, b):
+    """{"face": "b:3"}, {"image": base64} or {"face": ""} (the letters again)"""
+    path = face_file(user)
+    if not path:
+        return 401, {"error": "Please sign in"}
+    if _too_many("face:" + user, 30, 600):
+        return 429, {"error": "Too many attempts. Please wait a few minutes"}
+    face, data = str(b.get("face") or ""), None
+    if b.get("image"):
+        try:
+            data = base64.b64decode(str(b["image"])[:FACE_MAX * 2], validate=True)
+        except ValueError:
+            data = b""
+        if len(data) > FACE_MAX or not face_type(data):
+            return 400, {"error": "This picture can't be used"}
+        face = "f:%d" % int(time.time() * 1000)
+    elif face and not (re.fullmatch(r"b:[0-9]", face) and int(face[2:]) < FACE_BUILT_IN):
+        return 400, {"error": "This picture can't be used"}
+    with auth_lk:
+        users = jload(USERS, {})
+        if user not in users:
+            return 401, {"error": "Please sign in"}
+        if data:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path + ".new", "wb") as f:
+                f.write(data)
+            os.chmod(path + ".new", 0o600)
+            os.replace(path + ".new", path)
+        users[user]["face"] = face
+        if not face:
+            users[user].pop("face")
+        jsave(USERS, users)
+        os.chmod(USERS, 0o600)
+        if not data and os.path.exists(path):
+            os.remove(path)
+    return 200, {"ok": True, "face": face}
+
+
+def session_renewed(token):
+    """the same session with its full time again, or the token itself when that was given less than a day ago"""
+    user, exp, gen, _ = token.split(".")
+    return token if int(exp) - time.time() > SESSION_DAYS * 86400 - SESSION_RENEW else session_make(user, gen)
 
 
 SIGNINS = f"{STATE}/signins.json"

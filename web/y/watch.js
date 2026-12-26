@@ -1,14 +1,15 @@
 // Watch page, Shorts, mini player
-import { $, $$, el, esc, icon, api, lib, settings, toast, fmtTime, fmtViews, fmtCount, ago, epoch, exactTime, thumb, normVideo, metaOf, pickThumb, fmtSubs, safeHtml, linkify, parseT, copy, PUBLIC, siteName, incognito } from "./util.js";
+import { $, $$, el, esc, icon, api, lib, settings, toast, fmtTime, fmtViews, fmtCount, ago, epoch, exactTime, thumb, normVideo, metaOf, pickThumb, fmtSubs, safeHtml, linkify, parseT, copy, PUBLIC, siteName, incognito, leaving } from "./util.js";
 import { matchesLanguage } from "./recommendation-language.js";
 import { atrack, videoInfo, videoInfoFast, prefetch, player, state, card, videoVisible, norm, remember, known, fillProgress, infinite, avatar, subBtn, navigate, videoMenu, shareDialog, saveDialog, downloadDialog, keysDialog, setList, inList, queue, setPosCache, hasPos, ensurePos, posToken, applyPosFetched, getPos, isWatched, setWatched, onWatchedChange, pageCleanup, popup, closePopup, syncWatchedMenuItem, mi } from "./core.js";
 import { loadPlaylist, plFill, plTotal } from "./pages.js";
 import { capText } from "./player.js";
 import { $t, LANG, LOCALE, REGION } from "./i18n.js";
+export { relatedMore, relatedCards };   // the details on a TV (tvwatch.js)
 import { recOn, recTick, recDoneOnHide } from "./homerec.js";
 import { videoAspect } from "./video-aspect.js";
 
-const W = {
+export const W = {
   id: null, info: null, v: null,        // now playing
   vote: "",                             // its like / dislike: "likes" | "dislikes" | ""
   pl: null, plIndex: 0, plWait: false,  // playlist context (plWait, plLink, plSeq, plEnded: placeInList)
@@ -37,7 +38,7 @@ onWatchedChange(applyActiveWatchedGuard);
 // ---------------------------------------------------------------- saving progress (resume + history)
 function saveProgress(force) {
   const v = player.video;
-  if (!W.id || !W.v || player.live || player.info?.videoId !== W.id || W.v.id !== W.id || incognito.on) return;
+  if (!W.id || !W.v || player.live || player.info?.videoId !== W.id || W.v.id !== W.id || incognito.on || leaving.on) return;
   const now = Date.now();
   if (!force && now - W.lastSave < 9000) return;
   const t = Math.floor(v.currentTime), len = Math.floor(v.duration || W.v.len || 0);
@@ -72,7 +73,7 @@ player.video.addEventListener("timeupdate", () => {
 });
 function flushRecSig(beacon) {
   const rec = state.lib.rec, id = W.id, info = W.info || {};
-  if (PUBLIC || incognito.on || !recOn(rec) || !W.sigOn || W.sigSent || !id || W.sigId !== id || !/^[\w-]{11}$/.test(id)) return;
+  if (PUBLIC || incognito.on || leaving.on || !recOn(rec) || !W.sigOn || W.sigSent || !id || W.sigId !== id || !/^[\w-]{11}$/.test(id)) return;
   if (info.liveNow || info.isUpcoming) return;
   const liked = inList("likes", id), disliked = inList("dislikes", id);
   if (W.sigT < 1 && !liked && !disliked) return;
@@ -163,6 +164,8 @@ player.on.ended = () => {
   W.watchedSession.add(W.id);
   saveProgress(true);
   flushRecSig();
+  // off means off, in a playlist and the queue too: the video stays at its end
+  if (!settings.autoplay) return;
   // its place in the list not found yet, or the next one's page still coming: on to it when it's there (placeInList)
   if (W.plWait || (W.pl?.more && W.pl.next && !nextItem())) {
     W.plEnded = W.id;
@@ -209,7 +212,7 @@ function showVote() {
   player.setVote(W.vote);
 }
 let voteN = 0;
-function vote(v, list) {
+export function vote(v, list) {
   const on = W.vote !== list, other = list === "likes" ? "dislikes" : "likes", n = ++voteN;
   if (on && W.vote === other) setList(other, v, false, true);
   W.vote = on ? list : "";
@@ -223,7 +226,8 @@ function vote(v, list) {
 player.on.vote = (list) => { if (W.v && player.mode !== "shorts") vote(W.v, list); };
 function goWatch(href) {
   if (state.route !== "watch" && playMini(href)) return;   // next, previous and the end stay in the mini player (#688)
-  navigate(href);
+  // on a TV the one that just ended makes room for the next: Back leads to the page before them all
+  navigate(href, { replace: state.route === "watch" && player.ended && document.documentElement.classList.contains("tv") });
 }
 
 // a video started in the mini player, the page under it left as it is: the watch page's own loading, drawn on a page
@@ -445,7 +449,8 @@ export async function watch(page, m, alive, inMini) {
         const nx = player.next;
         if (waited && nx) setTimeout(() => prefetch(nx.id), 5000);
         if (player.info?.videoId === id) player.mediaSession();
-        if (alive() && !inMini && !document.documentElement.classList.contains("tv")) renderPlaylistPanel(page);   // none on a TV (below)
+        if (document.documentElement.classList.contains("tv")) dispatchEvent(new Event("watchlist"));   // its place there: tvwatch.js
+        else if (alive() && !inMini) renderPlaylistPanel(page);
         else if ((inMini || !alive()) && player.mode === "mini") { mini().querySelector(".mp-a").textContent = plLine(pl); syncMiniBtns(); }
       });
     }
@@ -496,7 +501,7 @@ export async function watch(page, m, alive, inMini) {
     if (!W.v.authorThumb) W.v.authorThumb = pickThumb(f.authorThumbnails, 88);
     player.next = nextItem()?.v || null;
     player.setIcons();
-    if (document.documentElement.classList.contains("tv")) return;
+    if (document.documentElement.classList.contains("tv")) { dispatchEvent(new Event("watchinfo")); return; }
     renderInfo(page, f);
     renderRelated(page);
     // the live chat: the quick answer doesn't know it, so a live stream said it had none
@@ -519,10 +524,13 @@ export async function watch(page, m, alive, inMini) {
     if (nx) setTimeout(() => prefetch(nx.v.id), 5000);
     return;
   }
-  // TVs show only the full-page player, so skip description, related videos and comments (less work for a weak TV)
+  // a TV has the full-page player and shows the rest when it is asked for (tvwatch.js): less work for a weak TV
   if (document.documentElement.classList.contains("tv")) {
     const nx = nextItem();
     if (nx) setTimeout(() => prefetch(nx.v.id), 5000);
+    const gl = $(".w-glance", page);               // made out of sight, for the chapters on the timeline and the details
+    if (gl && settings.smart !== false && !info.liveNow) setTimeout(() => { if (alive() && W.id === id) import("./glance.js").then((m) => m.glance(gl, info)).catch(() => { }); }, 3000);
+    if (!PUBLIC) import("./party.js").then((m) => m.onWatch(id, sp.get("party"))).catch(() => { });
     return;
   }
   renderInfo(page, info);
@@ -546,7 +554,7 @@ export async function watch(page, m, alive, inMini) {
 
 // Invidious sometimes loses a video's channel picture and subscriber count (YouTube's newer page layout
 // for some channels); the channel itself still has both
-async function fillOwner(box, info) {
+export async function fillOwner(box, info) {
   if (!/^UC[\w-]{22}$/.test(info.authorId || "")) return;
   let c;
   try { c = await api(`/api/v1/channels/${info.authorId}?fields=subCount,authorThumbnails`, { ttl: 3600000, quiet: true }); } catch { return; }
@@ -675,11 +683,14 @@ function renderRelated(page) {
   const seen = new Set();
   const first = relatedCards(W.related, W.lists, seen);
   W.related = first.candidates;
-  let visible = first.count;
   box.innerHTML = `<div class="rel-auto"><b>${$t("다음 동영상")}</b><label class="autosw">${$t("자동재생")} <input type="checkbox" class="sw" ${settings.autoplay ? "checked" : ""}></label></div>` +
     first.html;
   box.querySelector(".autosw input").onchange = (e) => { settings.autoplay = e.target.checked; player.setIcons(); };
   fillProgress(box);
+  relatedMore(box, seen, first.count);
+}
+// the next pages as the list scrolls into view (most mixes and playlists come there); autoplay keeps to the first
+function relatedMore(box, seen, visible) {
   // Fill a sparse first page even when playlists keep the sentinel below the fold.
   const seq = ++W.relSeq, id = W.id;
   let tok = W.relMore, sparse = 0;
@@ -710,7 +721,7 @@ function renderRelated(page) {
 }
 
 // the related videos with the mixes, albums and playlists where YouTube puts them (index: after that many videos)
-function relatedCards(videos, lists, seen) {
+function relatedCards(videos, lists, seen = new Set()) {
   let html = "", i = 0, count = 0;
   const candidates = [];
   const addList = (p) => {
@@ -748,7 +759,8 @@ function listCard(p) {
 addEventListener("queuechange", () => {
   if (!W.id || player.info?.videoId !== W.id || player.mode === "shorts") return;
   setNext(nextItem()?.v || null);
-  if (W.pl?.id === "QUEUE" && $(".w-plpanel")) renderPlaylistPanel(document);
+  if (W.pl?.id === "QUEUE" && $(".w-plpanel") && !document.documentElement.classList.contains("tv")) renderPlaylistPanel(document);
+  dispatchEvent(new Event("watchlist"));
 });
 
 // a page more of the playing list, loaded here or as the playlist page is scrolled: on to the next one when this one
@@ -778,7 +790,7 @@ async function placeInList(pl, id, index, step = () => { }) {
   await plFill(pl, (at >= 0 ? at : index) + 6);
   step();
 }
-function renderPlaylistPanel(page) {
+export function renderPlaylistPanel(page) {
   const box = $(".w-plpanel", page);
   if (!W.pl) { box.innerHTML = ""; return; }
   // drawn again as more of it comes: folded stays folded, and the list stays where it was looked at
@@ -846,6 +858,49 @@ function saveTranscript(cues, fmt, title, lang) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 
+/** the words of the video, each line a way to its moment; the one being said is marked and kept in sight */
+export function transcriptInto(L, dl = document.createElement("button")) {
+  const list = player.captionList().filter((c) => !c.liveCc);
+  const tv = document.documentElement.classList.contains("tv");
+  let pick = (player.capTrack && list.find((c) => c.url === player.capTrack.url)) || list.find((c) => c.lang.startsWith(LANG) && !/auto/i.test(c.label)) || list.find((c) => c.lang.startsWith(LANG)) || list[0];
+  let cues = [], iv;
+  const load = async (c) => {
+    clearInterval(iv);
+    pick = c;
+    cues = [];
+    dl.hidden = true;
+    L.innerHTML = `<div class="spinner"></div>`;
+    try {
+      const got = transcriptCues(await capText(c, player.info?.videoId));
+      if (pick !== c || !L.isConnected) return;      // another language was picked meanwhile
+      cues = got;
+      const langRow = tv && list.length > 1 ? `<button class="tr-pick" data-i>${icon("cc")}<span>${esc(c.label)}</span></button>` : list.length > 1
+        ? `<label class="tr-lang">${$t("자막 언어")} <select class="tr-sel">${list.map((x, i) => `<option value="${i}"${x === c ? " selected" : ""}>${esc(x.label)}</option>`).join("")}</select></label>`
+        : `<div class="tr-lang">${esc(c.label)}</div>`;
+      L.innerHTML = langRow + cues.map((x) => `<button class="pn-it tr-it" data-seek="${x.s}"><em>${fmtTime(x.s)}</em><span>${esc(x.text)}</span></button>`).join("");
+      dl.hidden = !cues.length;
+      const items = $$(".tr-it", L);
+      iv = setInterval(() => {
+        if (!L.isConnected) return clearInterval(iv);
+        const t = player.video.currentTime;
+        let cur = null;
+        for (const it of items) { if (+it.dataset.seek <= t) cur = it; else break; }
+        items.forEach((x) => x.classList.toggle("cur", x === cur));
+        if (cur && !(tv ? L.contains(document.activeElement) : L.matches(":hover"))) L.scrollTop = cur.offsetTop - L.offsetTop - L.clientHeight / 3;
+      }, 500);
+    } catch { if (pick === c) L.innerHTML = `<p class='sub'>${$t("스크립트를 불러오지 못했어요")}</p>`; }
+  };
+  L.addEventListener("change", (e) => { if (e.target.matches(".tr-sel")) load(list[+e.target.value]); });
+  // a drop-down is no use to a remote: the languages as a menu
+  if (tv) L.addEventListener("click", (e) => {
+    const b = e.target.closest(".tr-pick");
+    if (b) popup(b, list.map((x, i) => mi(i, x === pick ? "check" : "", esc(x.label))).join(""), (i) => load(list[+i]), { align: "left" });
+  });
+  dl.onclick = () => popup(dl, mi("txt", "notes", $t("텍스트 (.txt)")) + mi("tt", "notes", $t("타임스탬프 포함 텍스트 (.txt)")) +
+    mi("srt", "download", "SubRip (.srt)") + mi("vtt", "download", "WebVTT (.vtt)"), (fmt) => { if (cues.length) saveTranscript(cues, fmt, W.info?.title || W.id, pick.lang); });
+  if (!pick) L.innerHTML = `<p class='sub'>${$t("이 영상에는 자막이 없어요")}</p>`;
+  else load(pick);
+}
 async function openPanel(kind) {
   const box = $(".w-panel");
   if (!box) return;
@@ -861,41 +916,7 @@ async function openPanel(kind) {
   } else {
     const dlLabel = esc($t("스크립트 다운로드"));
     box.innerHTML = `<div class="pn">${head($t("스크립트"), `<button class="tr-dl" title="${dlLabel}" aria-label="${dlLabel}" hidden>${icon("download")}</button>`)}<div class="pn-list tr"><div class="spinner"></div></div></div>`;
-    const list = player.captionList().filter((c) => !c.liveCc);
-    const L = box.querySelector(".pn-list"), dl = box.querySelector(".tr-dl");
-    let pick = (player.capTrack && list.find((c) => c.url === player.capTrack.url)) || list.find((c) => c.lang.startsWith(LANG) && !/auto/i.test(c.label)) || list.find((c) => c.lang.startsWith(LANG)) || list[0];
-    let cues = [], iv;
-    const load = async (c) => {
-      clearInterval(iv);
-      pick = c;
-      cues = [];
-      dl.hidden = true;
-      L.innerHTML = `<div class="spinner"></div>`;
-      try {
-        const got = transcriptCues(await capText(c, player.info?.videoId));
-        if (pick !== c || !L.isConnected) return;      // another language was picked meanwhile
-        cues = got;
-        const langRow = list.length > 1
-          ? `<label class="tr-lang">${$t("자막 언어")} <select class="tr-sel">${list.map((x, i) => `<option value="${i}"${x === c ? " selected" : ""}>${esc(x.label)}</option>`).join("")}</select></label>`
-          : `<div class="tr-lang">${esc(c.label)}</div>`;
-        L.innerHTML = langRow + cues.map((x) => `<button class="pn-it tr-it" data-seek="${x.s}"><em>${fmtTime(x.s)}</em><span>${esc(x.text)}</span></button>`).join("");
-        dl.hidden = !cues.length;
-        const items = $$(".tr-it", L);
-        iv = setInterval(() => {
-          if (!L.isConnected) return clearInterval(iv);
-          const t = player.video.currentTime;
-          let cur = null;
-          for (const it of items) { if (+it.dataset.seek <= t) cur = it; else break; }
-          items.forEach((x) => x.classList.toggle("cur", x === cur));
-          if (cur && !L.matches(":hover")) L.scrollTop = cur.offsetTop - L.offsetTop - L.clientHeight / 3;
-        }, 500);
-      } catch { if (pick === c) L.innerHTML = `<p class='sub'>${$t("스크립트를 불러오지 못했어요")}</p>`; }
-    };
-    L.addEventListener("change", (e) => { if (e.target.matches(".tr-sel")) load(list[+e.target.value]); });
-    dl.onclick = () => popup(dl, mi("txt", "notes", $t("텍스트 (.txt)")) + mi("tt", "notes", $t("타임스탬프 포함 텍스트 (.txt)")) +
-      mi("srt", "download", "SubRip (.srt)") + mi("vtt", "download", "WebVTT (.vtt)"), (fmt) => { if (cues.length) saveTranscript(cues, fmt, W.info?.title || W.id, pick.lang); });
-    if (!pick) L.innerHTML = `<p class='sub'>${$t("이 영상에는 자막이 없어요")}</p>`;
-    else load(pick);
+    transcriptInto(box.querySelector(".pn-list"), box.querySelector(".tr-dl"));
   }
   box.querySelector(".x").onclick = () => { box.dataset.kind = ""; box.innerHTML = ""; };
   box.addEventListener("click", (e) => { const s = e.target.closest("[data-seek]"); if (s) player.seek(+s.dataset.seek); });
@@ -905,8 +926,8 @@ async function openPanel(kind) {
 // ---------------------------------------------------------------- live chat
 // Live: the newest lines, asked again as YouTube says. A replay (a stream that ended): pieces a little ahead of the
 // video, each line let out when the video reaches it; a jump back or far ahead starts again from there.
-function renderChat(page, info) {
-  const box = $(".w-chat", page);
+export function renderChat(page, info, target) {
+  const box = target || $(".w-chat", page);
   if (!box || !info.chatToken) return;
   // Hide comments: the chat's messages are comments too (#460)
   if (settings.hideComments) return;
@@ -927,8 +948,9 @@ function renderChat(page, info) {
     if (atEnd) list.scrollTop = list.scrollHeight;
   };
   const get = (t) => api(`/api/v1/chat?continuation=${encodeURIComponent(next)}${replay ? `&replay=1&t=${Math.floor(t)}` : ""}`);
+  const gone = () => stop || !box.isConnected;
   const live = async () => {
-    if (stop || !next) return;
+    if (gone() || !next) return;
     let wait = 5000;
     try {
       const r = await get(0);
@@ -939,7 +961,7 @@ function renderChat(page, info) {
   };
   let busy = false;
   const tick = async () => {
-    if (stop) return;
+    if (gone()) return;
     const here = player.info?.videoId === info.videoId;
     const now = here ? (player.video.currentTime || 0) * 1000 : 0;
     const last = ahead.length ? ahead[ahead.length - 1].offsetMs : shown.length ? shown[shown.length - 1].offsetMs : -1;
@@ -970,7 +992,7 @@ function renderChat(page, info) {
 }
 
 // ---------------------------------------------------------------- comments
-async function renderComments(page, info, sortBy = "top", target) {
+export async function renderComments(page, info, sortBy = "top", target) {
   const box = target || $(".w-comments", page);
   // first: a live stream's note that it has no chat is about comments too (#460)
   if (settings.hideComments && !target) { box.replaceChildren(); return; }

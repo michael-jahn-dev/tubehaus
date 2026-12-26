@@ -285,7 +285,7 @@ def code_route(h, p, body):
         also = (f"{CODE_COOKIE}={value}; Path={CODE_PATH}; Max-Age={int(ck[1])}; {flags}",)
     session = d.pop("cookie", None)
     if session:
-        return h.send_cookie(st, d, session, SESSION_DAYS * 86400, also=also)
+        return h.send_cookie(st, d, session, SESSION_DAYS * 86400, also=also + h.people_sign_in(session))
     return h.send(st, d, also=also)
 
 

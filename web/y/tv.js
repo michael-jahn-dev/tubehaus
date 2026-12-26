@@ -2,7 +2,10 @@
 // Arrows = move to the nearest item (spatial navigation), OK = click, Back = previous screen.
 // On the watch page the player fills the screen: left/right = 10 s, OK = play/pause, down = into the control bar.
 import { $t } from "./i18n.js";
-import { $, $$, settings, toast, icon } from "./util.js";
+import { $, $$, settings, toast, icon, local } from "./util.js";
+import { initTvHome, toRail, fromRail, searchOpen, closeSearch } from "./tvhome.js";
+import { whoOpen, whoBack } from "./people.js";
+import { initTvWatch, watchKey, inTvBar, hideBar, scrubEnd, endBack, detailsOpen, closeDetails } from "./tvwatch.js";
 import { player, state, prefetch, closePopup, known, videoMenu } from "./core.js";
 
 const UA = navigator.userAgent;
@@ -45,63 +48,88 @@ function scope() {
   if (pm) return pm;
   return document;
 }
-function candidates() {
+// everything the arrows could reach; whether it can really be seen is asked later, only of the ones that would be
+// chosen (visible() is the expensive part, and a long list has hundreds)
+function reachable() {
   const root = scope();
   return $$(FOCUSABLE, root).filter((el) => {
-    if (!visible(el)) return false;
-    if (root === document && el.closest("#guide, #modal, #popup")) return false;
+    if (root === document && el.closest("#guide, #modal, #popup, #mast, .ytp")) return false;   // the player has its own keys
     // one stop per card, on the thumbnail (stopping on title and channel links too means far too many presses)
     const card = el.closest(".card");
-    if (card && !card.classList.contains("chan") && !el.matches(".th")) return false;
-    // buttons inside the player are handled by the player (only an open menu is walked here)
-    if (el.closest(".ytp") && root === document) return false;
-    return true;
+    return !card || card.classList.contains("chan") || el.matches(".th");
   });
 }
+const candidates = () => reachable().filter(visible);
 const mid = (r) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
-function move(dir, from) {
-  const list = candidates();
-  if (!list.length) return false;
+function move(dir, from, repeat = false) {
+  const list = reachable();
   // "from": the element the key was pressed in (text box, drop-down), so the search starts there
-  let cur = from || document.activeElement;
+  const cur = from || document.activeElement;
   if (!cur || cur === document.body || !list.includes(cur)) {
-    const inView = (el) => { const r = rectOf(el); return r.top >= 0 && r.bottom <= innerHeight; };
-    // nothing focused yet: start in the page itself (settings, lists), not on the header's search box
-    const first = list.find((el) => el.closest("#page") && inView(el)) || list.find(inView) || list[0];
+    const inView = (el) => { const r = rectOf(el); return r.top >= 0 && r.bottom <= innerHeight && visible(el); };
+    // nothing focused yet: start in the page itself (settings, lists), not on the rail
+    const first = list.find((el) => el.closest("#page") && inView(el)) || list.find(inView) || list.find(visible);
+    if (!first) return false;
     focusEl(first);
     return true;
   }
+  // the rail at the side is a place of its own: up and down stay in it, right goes back into the page
+  const rail = $("#mguide"), inside = rail.contains(cur), side = document.documentElement.dir === "rtl" ? ["right", "left"] : ["left", "right"];
+  if (inside && dir === side[0]) return true;
+  if (inside && dir === side[1] && fromRail()) return true;
   const a = rectOf(cur), ac = mid(a);
-  let best = null, bestScore = Infinity;
+  // left and right mean the same row, on every page (what is beside nothing leads into the rail, below)
+  const row = (dir === "left" || dir === "right") && !inside && scope() === document;
+  const rows = !!cur.closest(".tvwide");
+  const found = [];
   for (const el of list) {
-    if (el === cur) continue;
+    if (el === cur || rail.contains(el) !== (inside && dir !== side[1])) continue;
     const b = rectOf(el), bc = mid(b);
+    if (!b.width || !b.height) continue;
+    if (row && (b.bottom <= a.top + 4 || b.top >= a.bottom - 4)) continue;
     let along, across;
     if (dir === "right") { if (b.left < a.right - 8) continue; along = b.left - a.right; across = Math.abs(bc.y - ac.y); }
     else if (dir === "left") { if (b.right > a.left + 8) continue; along = a.left - b.right; across = Math.abs(bc.y - ac.y); }
     else if (dir === "down") { if (b.top < a.bottom - 8) continue; along = b.top - a.bottom; across = Math.abs(bc.x - ac.x); }
     else { if (b.bottom > a.top + 8) continue; along = a.top - b.bottom; across = Math.abs(bc.x - ac.x); }
+    // out of the rail: the first thing beside it that is on the screen
+    if (inside && dir === side[1] && (b.top < 0 || b.bottom > innerHeight)) continue;
     // strongly prefer items in the same row / column
-    const score = Math.max(0, along) + across * (dir === "left" || dir === "right" ? 3 : 1.2);
-    if (score < bestScore) { bestScore = score; best = el; }
+    // in a dialog of rows (the filters) up and down never leave one out, left and right stay in theirs
+    if (rows) along *= 40;
+    if (rows && (dir === "left" || dir === "right") && (b.bottom <= a.top + 4 || b.top >= a.bottom - 4)) continue;
+    found.push([Math.max(0, along) + across * (dir === "left" || dir === "right" ? 3 : 1.2), el]);
   }
-  if (!best) return false;
-  focusEl(best);
-  return true;
+  found.sort((x, y) => x[0] - y[0]);
+  const best = found.find(([, el]) => visible(el))?.[1];
+  if (best) { focusEl(best, repeat); return true; }
+  if (dir === side[0] && !inside && scope() === document && state.route !== "watch") { toRail(); return true; }
+  return false;
 }
-function focusEl(el) {
+function focusEl(el, repeat = false) {
   el.focus({ preventScroll: true });
-  const r = rectOf(el);
+  const r = rectOf(el), strip = el.closest(".hrow, .chips, .sub-strip, .shorts-row, .m-hrow, .h2-cont-row"), s = strip && strip.getBoundingClientRect();
+  // in a dialog or a menu that scrolls by itself
+  if (el.closest("#modal, #popup")) { el.scrollIntoView({ block: "nearest", inline: "nearest" }); return; }
   // scroll it to about the middle (so the header does not cover it)
-  if (r.top < 80 || r.bottom > innerHeight - 40) boxOf(el).scrollIntoView({ block: "center", inline: "nearest", behavior: "smooth" });
+  // (held down it jumps: an animation started anew at every step only stutters)
+  if (r.top < 80 || r.bottom > innerHeight - 40 || (s && (r.left < s.left + 8 || r.right > s.right - 8))) boxOf(el).scrollIntoView({ block: "center", inline: "nearest", behavior: repeat ? "auto" : "smooth" });
   const id = el.closest("[data-vid]")?.dataset.vid;
   if (id) prefetch(id);
 }
 
 // close the top layer first; with nothing left to close go back. On the first screen return "exit" (the TV app quits)
 function back() {
+  if (whoOpen()) return whoBack();
+  if (searchOpen()) { closeSearch(); return "ok"; }
   if ($("#modal")?.classList.contains("show")) { const m = $("#modal"); if (m.dismiss) m.dismiss(); else { m.className = ""; m.innerHTML = ""; } return "ok"; }
   if ($("#popup")?.classList.contains("show")) { closePopup(true); return "ok"; }
+  if (detailsOpen()) { closeDetails(); return "ok"; }
+  if (player.root.querySelector(".ytp-menu.show") && player.mode !== "shorts") { player.closeMenu(); player.showCtl(); return "ok"; }
+  if (state.route === "watch" && endBack()) return "ok";
+  if ($(".sheet")) { $(".sheet button").click(); return "ok"; }
+  if (state.route === "shorts" && $(".short-slide :focus:not(.ytp)")) { player.root.focus({ preventScroll: true }); return "ok"; }
+  if (inTvBar()) { if (!scrubEnd(false)) hideBar(); return "ok"; }
   if (player.root.querySelector(".ytp-menu.show")) { player.closeMenu(); (player.root.querySelector(".b-set") || player.root).focus(); stayCtl(); return "ok"; }
   if (inBar()) { player.root.focus(); player.autoHide(); return "ok"; }
   if (document.body.classList.contains("guide-open")) { document.body.classList.remove("guide-open"); return "ok"; }
@@ -176,7 +204,7 @@ function tvifyMenu() {
   const m = player.root.querySelector(".ytp-menu");
   if (!m || !m.classList.contains("show")) return;
   $$("[data-a]", m).forEach((x) => { x.tabIndex = 0; x.dataset.tvfocus = ""; });
-  const f = m.querySelector(".sel[data-a], [data-a]");
+  const f = m.querySelector(".sel[data-a]") || m.querySelector("[data-a]");
   if (f && !m.contains(document.activeElement)) f.focus();
 }
 function playerKey(e) {
@@ -189,12 +217,47 @@ function playerKey(e) {
   return false;
 }
 
+// ---- Shorts: up and down is the next Short, right goes to its buttons, left to the rail
+function shortsKey(dir, ok, repeat) {
+  const sheet = $(".sheet");                             // the comments
+  if (sheet) {
+    if (ok) { if (!repeat) sheet.querySelector("button").click(); }
+    else if (dir === "up" || dir === "down") sheet.querySelector(".sheet-body").scrollBy({ top: (dir === "up" ? -1 : 1) * innerHeight * .4, behavior: repeat ? "auto" : "smooth" });
+    return true;
+  }
+  const cur = document.activeElement, rail = $("#mguide"), rtl = document.documentElement.dir === "rtl", video = () => player.root.focus({ preventScroll: true });
+  if (rail.contains(cur)) { if (dir !== (rtl ? "left" : "right")) return false; video(); return true; }
+  const slide = player.root.closest(".short-slide"), bs = slide ? [...$$(".ss-act button", slide), ...$$(".ss-ch .subbtn, .ss-audio", slide)].filter(visible) : [], i = bs.indexOf(cur);
+  if (i < 0) {
+    if (ok) { if (!repeat) { if (player.autoMuted) player.unmute(); else player.toggle(); } }
+    else if (dir === "right") (bs[0] || player.root).focus({ preventScroll: true });
+    else if (dir === "left") toRail();
+    else if (!repeat) $(dir === "up" ? ".sv-nav .up" : ".sv-nav .down")?.click();
+  } else if (ok) { if (!repeat) cur.click(); }
+  else if (dir === "left") video();
+  else if (dir !== "right") bs[Math.max(0, Math.min(bs.length - 1, i + (dir === "down" ? 1 : -1)))].focus({ preventScroll: true });
+  return true;
+}
+
 export function initTV() {
   const on = isTV();
   document.documentElement.classList.toggle("tv", on);
+  try { if (on) localStorage.setItem("yt.isTV", "1"); else localStorage.removeItem("yt.isTV"); } catch { }
+  // index.html hides the page until the TV's rail is there: shown when this start-up step is through, whatever happens in it
+  const shown = () => setTimeout(() => document.documentElement.classList.remove("tv-wait"), 0);
+  let css = $("#tvcss");
+  if (on && !css) {                                      // the first time on this TV: index.html did not know yet
+    css = document.createElement("link");
+    css.id = "tvcss"; css.rel = "stylesheet"; css.href = "/y/tv.css";
+    document.head.append(css);
+  }
+  if (!on) css?.remove();
+  if (on && !css.sheet) css.onload = css.onerror = shown; else shown();
   if (!on) return;
   player.root.setAttribute("tabindex", "0");
   player.root.insertAdjacentHTML("beforeend", `<div class="ytp-tvhint">${$t("↑ 설정 · ↓ 버튼 · ←/→ 10초 · 확인 재생/정지")}</div>`);
+  initTvWatch();
+  initTvHome();
   // make the items of the player's settings menu reachable by remote whenever it opens or changes
   new MutationObserver(tvifyMenu).observe(player.root.querySelector(".ytp-menu"), { childList: true, attributes: true, attributeFilter: ["class"] });
   // TVs default to the dark theme (once; after that the setting wins)
@@ -204,6 +267,34 @@ export function initTV() {
   // back to the lists stops the video (no small corner player on a TV)
   if (settings.miniplayer) settings.miniplayer = false;
 
+  // the wheel of an LG remote: webOS scrolls the boxes in a page with it, but not the page itself
+  addEventListener("wheel", (e) => {
+    if (e.ctrlKey || !e.deltaY || whoOpen() || document.body.classList.contains("tvfull") || state.route === "shorts") return;
+    for (let x = e.target; x && x !== document.body && x.nodeType === 1; x = x.parentElement) {
+      if (x.scrollHeight > x.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(x).overflowY)) return;
+    }
+    e.preventDefault();
+    const d = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * innerHeight : e.deltaY;
+    scrollBy({ top: Math.sign(d) * Math.max(Math.abs(d), innerHeight * 0.22), behavior: "auto" });
+  }, { passive: false });
+
+  // the pointer of an LG remote: held on a video, it opens the menu as a held OK does; letting go then opens nothing
+  let press = null, drop = false;
+  addEventListener("pointerdown", (e) => {
+    drop = false;
+    clearTimeout(press?.t);
+    press = null;
+    const card = e.button === 0 && e.target.closest?.(".card[data-vid]");
+    if (!card || card.closest(".ytp-end")) return;
+    press = { x: e.clientX, y: e.clientY, t: setTimeout(() => { press = null; if (card.isConnected) drop = openCardMenu(card); }, 450) };
+  }, true);
+  const letGo = () => { clearTimeout(press?.t); press = null; };
+  addEventListener("pointerup", letGo, true);
+  addEventListener("pointercancel", letGo, true);
+  // a hand is never still, but moving on is not holding (nor dragging the picture away)
+  addEventListener("pointermove", (e) => { if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > innerWidth / 40) letGo(); }, true);
+  addEventListener("dragstart", (e) => { if (e.target.closest?.(".card")) e.preventDefault(); }, true);
+  addEventListener("click", (e) => { if (drop) { drop = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   let holdTimer = 0, holdEl = null, holdOpened = false;
   const clearHold = () => { clearTimeout(holdTimer); holdTimer = 0; holdEl = null; holdOpened = false; };
   addEventListener("blur", (e) => { if (e.target === window || !holdOpened) clearHold(); }, true);
@@ -231,6 +322,7 @@ export function initTV() {
       if (back() === "exit") tvExit();
       return;
     }
+    if (whoOpen()) return;         // "Who's watching?" has its own keys (people.js)
     // media keys
     // Samsung and LG remotes give their media keys as key codes
     const byCode = { 415: "MediaPlay", 19: "MediaPause", 10252: "MediaPlayPause", 417: "MediaFastForward", 412: "MediaRewind" }[e.keyCode];
@@ -241,9 +333,12 @@ export function initTV() {
     if (media && player.info) { e.preventDefault(); e.stopImmediatePropagation(); media(); return; }
 
     const arrows = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
-    if (field && (typing || field.matches("select, input[type=range]"))) {
+    // a drop-down opens with OK; at the start of a text, left goes on to what is beside the box
+    const out = field && ((field.matches("select") && (k === "ArrowLeft" || k === "ArrowRight")) || (typing && k === "ArrowLeft" && !searchOpen() && !field.selectionStart && !field.selectionEnd));
+    if (field && !out && (typing || field.matches("select, input[type=range]"))) {
       // text box, drop-down, slider: left/right stay with the field (caret, value); up/down walk on from this very field
-      if (k === "ArrowDown" || k === "ArrowUp") { e.preventDefault(); e.stopImmediatePropagation(); move(arrows[k], field); }
+      if (searchOpen()) return;          // the box walks through its suggestions itself (main.js)
+      if (k === "ArrowDown" || k === "ArrowUp") { e.preventDefault(); e.stopImmediatePropagation(); if (!detailsOpen() || !watchKey(e)) move(arrows[k], field); }
       return;
     }
     // channel up/down (LG remote) and page up/down scroll a long page such as the settings
@@ -262,8 +357,16 @@ export function initTV() {
       }
       if (player.info) { e.preventDefault(); e.stopImmediatePropagation(); player.showCtl(true); player.openMenu("main"); return; }
     }
+    // the watch page has its own keys: the player's bar and the details beside the video (tvwatch.js)
+    if (state.route === "watch" && document.body.classList.contains("tvfull") && !$("#modal")?.classList.contains("show")
+        && !$("#popup")?.classList.contains("show") && !player.root.querySelector(".ytp-menu.show") && watchKey(e)) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      return;
+    }
+    if (state.route === "shorts" && !field && (arrows[k] || isConfirm) && !$("#modal")?.classList.contains("show") && !$("#popup")?.classList.contains("show")
+        && shortsKey(arrows[k], isConfirm, e.repeat)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     // on the (full-page) video, if focus slipped out of the player, bring it back
-    if (state.route === "watch" && document.body.classList.contains("tvfull") && player.info && !player.root.contains(document.activeElement)
+    if (state.route === "watch" && document.body.classList.contains("tvfull") && !detailsOpen() && player.info && !player.root.contains(document.activeElement)
         && !$("#modal")?.classList.contains("show") && !$("#popup")?.classList.contains("show")) {
       player.root.focus({ preventScroll: true });
     }
@@ -289,7 +392,7 @@ export function initTV() {
     }
     if (arrows[k]) {
       e.preventDefault(); e.stopImmediatePropagation();
-      if (!move(arrows[k]) && k === "ArrowUp") { scrollTo({ top: 0, behavior: "smooth" }); }
+      if (!move(arrows[k], null, e.repeat) && k === "ArrowUp") { scrollTo({ top: 0, behavior: "smooth" }); }
       return;
     }
     if (isConfirm && holdOpened) {
@@ -329,9 +432,9 @@ export function initTV() {
   }, true);
   // once playback starts, hide the buttons and title soon so only the video shows (any key brings them back)
   player.video.addEventListener("playing", () => {
-    if (!document.body.classList.contains("tvfull") || inBar()) return;
+    if (!document.body.classList.contains("tvfull") || inBar() || inTvBar() || detailsOpen()) return;
     clearTimeout(player.__tvHide);
-    player.__tvHide = setTimeout(() => { if (!inBar() && !player.menuOpen) player.root.classList.remove("ctl"); }, 1500);
+    player.__tvHide = setTimeout(() => { if (!inBar() && !inTvBar() && !detailsOpen() && !player.menuOpen) player.root.classList.remove("ctl"); }, 1500);
   });
   addEventListener("routed", () => {
     if (state.route !== "watch") setFull(false);
@@ -339,10 +442,16 @@ export function initTV() {
     setTimeout(() => {
       if (state.route === "watch") { player.root.focus({ preventScroll: true }); return; }
       if (state.route === "shorts") { player.root.focus({ preventScroll: true }); return; }
-      const list = candidates();
-      const first = list.find((el) => el.closest(".card")) || (state.route === "settings" ? list.find((el) => el.closest("#page")) : null);
-      if (first && (!document.activeElement || document.activeElement === document.body)) focusEl(first);
     }, 350);
   });
+  // the menu of a video, which nothing on the screen shows: said once, when the first list is there
+  if (!local.get("tvHold", false)) addEventListener("focusin", function hint(e) {
+    if (!e.target.matches?.("#page .card[data-vid] .th") || whoOpen()) return;
+    removeEventListener("focusin", hint);
+    setTimeout(() => { local.set("tvHold", true); toast($t("동영상에서 확인을 길게 누르면 메뉴가 열려요"), null, null, 7000); }, 6000);
+  });
+  // the keys, said once on this TV
+  if (local.get("tvKeys", false)) return;
+  local.set("tvKeys", true);
   toast($t("TV 모드: 방향키로 이동 · 확인으로 선택 · 뒤로로 돌아가기"), null, null, 5000);
 }
