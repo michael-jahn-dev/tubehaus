@@ -75,7 +75,6 @@ function filterDialog(groups, f, views, rules, go) {
   ($(".chip.on", box) || $(".chip", box)).focus({ preventScroll: true });
 }
 function initTvHome() {
-  var _a;
   const r = rail();
   const make = (tag, cls, ic, label) => {
     const b = document.createElement(tag);
@@ -132,44 +131,34 @@ function initTvHome() {
       open(false);
     }
   });
-  const left = /* @__PURE__ */ new Map();
-  let key = ((_a = history.state) == null ? void 0 : _a.k) || "first";
-  document.addEventListener("click", (e) => {
-    var _a2, _b;
-    const c = (_b = (_a2 = e.target).closest) == null ? void 0 : _b.call(_a2, "#page .card");
-    if (c) left.set(key, c.dataset.vid || c.dataset.list || "");
-  }, true);
   let wait = 0;
   addEventListener("routed", () => {
-    var _a2;
-    key = ((_a2 = history.state) == null ? void 0 : _a2.k) || "first";
     from = null;
     document.body.classList.remove("tvsearch");
     clearTimeout(wait);
     if (state.route === "watch" || state.route === "shorts") return;
-    const vid = left.get(key);
     let n = 0;
     const look = () => {
-      var _a3;
+      var _a;
       const a = document.activeElement;
       if (a && a !== document.body && a.isConnected && !player_(a)) return;
-      if (((_a3 = $("#modal")) == null ? void 0 : _a3.classList.contains("show")) || document.getElementById("who")) return;
-      const p = $("#page"), was = vid && $(`.card[data-vid="${CSS.escape(vid)}"] .th, .card[data-list="${CSS.escape(vid)}"] .th`, p);
+      if (((_a = $("#modal")) == null ? void 0 : _a.classList.contains("show")) || document.getElementById("who")) return;
+      const p = $("#page");
       const seen = (x) => x.offsetParent && x.getBoundingClientRect().height > 4;
       const page = /^(you|settings|channels|music)$/.test(state.route) || n > 8;
-      const first = was || (page ? null : $$(".card .th, .card.chan a", p).find(seen)) || (page ? $$("a[href], button:not([disabled]), select", p).find((x) => seen(x) && !x.matches(".clear, .shreset, .del, .logout")) : null);
+      const first = (page ? null : $$(".card .th, .card.chan a", p).find(seen)) || (page ? $$("a[href], button:not([disabled]), select", p).find((x) => seen(x) && !x.matches(".clear, .shreset, .del, .logout")) : null);
       const again = $(".again", p);
       if (again) {
         again.focus({ preventScroll: true });
         return;
       }
-      if (first && (was || n > 2 || !vid)) {
+      if (first && (n > 12 || !state.leftAt)) {
         first.focus({ preventScroll: true });
         const b = first.getBoundingClientRect();
         if (b.top < 0 || b.bottom > innerHeight) first.scrollIntoView({ block: "center" });
         return;
       }
-      if (n > 8 && !first) return toRail();
+      if (n > 8 && !first && !state.leftAt) return toRail();
       if (++n < 20) wait = setTimeout(look, 250);
     };
     wait = setTimeout(look, 120);

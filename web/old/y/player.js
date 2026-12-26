@@ -98,7 +98,7 @@ function loadShaka() {
   if (window.shaka) return Promise.resolve();
   return shakaP || (shakaP = new Promise((ok, fail) => {
     const s = document.createElement("script");
-    s.src = "/y/lib/shaka-player.compiled.js?v=4.16.51";
+    s.src = "/y/lib/shaka-player.compiled.js?v=4.16.51-2";
     s.async = true;
     s.onload = () => ok();
     s.onerror = () => {
@@ -271,8 +271,7 @@ class Player {
     this.keptFile = keptFile && !(/\.webm$/.test(keptFile.file || "") && (IPHONE || IPAD)) ? `/api/p/yt/saved/file?id=${encodeURIComponent(info.videoId)}` : null;
     const muxed = !info.liveNow && !(info.adaptiveFormats || []).length && (info.formatStreams || []).at(-1);
     if (!this.keptFile && muxed) this.keptFile = `/latest_version?id=${encodeURIComponent(info.videoId)}&itag=${encodeURIComponent(muxed.itag)}`;
-    if (LG_TV && this.ownPlayer !== info.videoId) this.ownPlayer = false;
-    let native = this.native = !!this.keptFile || (this.ownPlayer || (IPHONE || IPAD) && settings.nativeIphone) && !(info.liveNow && !info.hlsUrl);
+    let native = this.native = !!this.keptFile || (LG_TV && settings.nativeLg || this.ownPlayer || (IPHONE || IPAD) && settings.nativeIphone) && !(info.liveNow && !info.hlsUrl);
     if (!native || this.keptFile) await this.init();
     if (stopped()) return;
     this.info = info;
@@ -625,19 +624,10 @@ class Player {
       this.nativeWatch();
       return;
     }
-    let last = null, bad = 0, stuck = 0, from = null, still = 0;
+    let last = null, bad = 0, stuck = 0;
     this.dropT = setInterval(() => {
-      var _a2, _b, _c;
+      var _a2;
       const v = this.video, q = (_a2 = v.getVideoPlaybackQuality) == null ? void 0 : _a2.call(v);
-      if (LG_TV && !this.live && !this.ownPlayer && this.info && from !== false && !v.paused && !v.seeking) {
-        const b2 = v.buffered, has = b2.length && b2.end(b2.length - 1) - v.currentTime > 3;
-        if (from != null && v.currentTime !== from) from = false;
-        else if (from == null) from = v.currentTime;
-        else if (has && ++still >= 4) {
-          this.ownPlayer = this.info.videoId;
-          return (_c = (_b = this.on).reload) == null ? void 0 : _c.call(_b, this.info.videoId, v.currentTime);
-        }
-      }
       if (!q || v.paused || !this.info || this.lockH == null) {
         last = q;
         stuck = 0;
@@ -1969,8 +1959,8 @@ class Player {
       });
     }
     if (this.retriedAt && Date.now() - this.retriedAt > 6e4) this.retried = 0;
-    if ((SAMSUNG_TV || LG_TV && this.retried >= 2) && d.category === 3 && !this.ownPlayer && this.info) {
-      this.ownPlayer = this.info.videoId;
+    if (SAMSUNG_TV && d.category === 3 && !this.ownPlayer && this.info) {
+      this.ownPlayer = true;
       return (_b = (_a2 = this.on).reload) == null ? void 0 : _b.call(_a2, this.info.videoId, this.video.currentTime);
     }
     if (this.info && this.retried < 2 && (d.code === 1001 || d.code === 1002 || d.code === 3016 || d.category === 3)) {

@@ -77,6 +77,7 @@ const DEFAULTS = {
   audioLang: "",           // the dubbed language picked last (e.g. "ko"); "" = the original
   shortsAudioLang: "",     // the same for Shorts, picked there (#465)
   buffer: 0,              // seconds to buffer ahead; 0 = automatic
+  nativeLg: true,         // LG TVs: play with the TV's own player (#684), in H.264 and so up to 1080p; off: Shaka, 4K and a choice of quality
   nativeIphone: true,     // iPhone and iPad: play with the device's own player (Picture-in-Picture over other apps, AirPlay)
   captions: false,        // captions always on
   capLang: LANG,

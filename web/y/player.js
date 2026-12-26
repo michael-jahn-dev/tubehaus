@@ -119,7 +119,7 @@ export function loadShaka() {
   if (window.shaka) return Promise.resolve();
   return shakaP || (shakaP = new Promise((ok, fail) => {
     const s = document.createElement("script");
-    s.src = "/y/lib/shaka-player.compiled.js?v=4.16.51";   // kept for 30 days (Caddyfile): a new Shaka needs its number here
+    s.src = "/y/lib/shaka-player.compiled.js?v=4.16.51-2";   // kept for 30 days (Caddyfile): a new Shaka needs its number here, a changed copy the next -n
     s.async = true;
     s.onload = () => ok();
     s.onerror = () => { shakaP = null; fail(new Error($t("재생 엔진을 불러오지 못했어요"))); };
@@ -289,8 +289,7 @@ export class Player {
     // picked below; kept() waits for them too, a live stream doesn't ask it
     await modeReady;
     if (stopped()) return;
-    // LG TVs (webOS) only for a video Shaka can't play there (stays at 0:00, #684, or 3014 again and again): their own
-    // player knows one quality, so Shaka comes first here. For this one video, not for the ones after it.
+    // LG TVs (webOS) too, unless turned off in Settings: Shaka stays at 0:00 on some of them (#684); a stream their player doesn't start goes to Shaka after all.
     // Samsung TVs (Tizen) once their MediaSource refused a video (Shaka's 3014 on the 2026 sets): ownPlayer, see onError.
     // iPhone and iPad: the device's own player (HLS) instead of Shaka. Shaka runs on ManagedMediaSource there, which starts
     // with a black picture (on iPadOS Chrome it stays black), has no Picture-in-Picture over other apps and no AirPlay
@@ -301,8 +300,7 @@ export class Player {
     // only a file with picture and sound together (an age-restricted video, #262): that one file, as a kept one
     const muxed = !info.liveNow && !(info.adaptiveFormats || []).length && (info.formatStreams || []).at(-1);
     if (!this.keptFile && muxed) this.keptFile = `/latest_version?id=${encodeURIComponent(info.videoId)}&itag=${encodeURIComponent(muxed.itag)}`;
-    if (LG_TV && this.ownPlayer !== info.videoId) this.ownPlayer = false;
-    let native = this.native = !!this.keptFile || ((this.ownPlayer || ((IPHONE || IPAD) && settings.nativeIphone)) && !(info.liveNow && !info.hlsUrl));
+    let native = this.native = !!this.keptFile || (((LG_TV && settings.nativeLg) || this.ownPlayer || ((IPHONE || IPAD) && settings.nativeIphone)) && !(info.liveNow && !info.hlsUrl));
     if (!native || this.keptFile) await this.init();
     if (stopped()) return;
     this.info = info;
@@ -608,19 +606,9 @@ export class Player {
     // When many frames drop (the device struggles with this codec) switch to another codec at the same height and frame rate. The quality stays.
     clearInterval(this.dropT);
     if (LG_TV && this.native && !this.live) { this.nativeWatch(); return; }
-    let last = null, bad = 0, stuck = 0, from = null, still = 0;
+    let last = null, bad = 0, stuck = 0;
     this.dropT = setInterval(() => {
       const v = this.video, q = v.getVideoPlaybackQuality?.();
-      // An LG TV that has the first seconds and never starts them (#684): its own player takes this video
-      if (LG_TV && !this.live && !this.ownPlayer && this.info && from !== false && !v.paused && !v.seeking) {
-        const b = v.buffered, has = b.length && b.end(b.length - 1) - v.currentTime > 3;
-        if (from != null && v.currentTime !== from) from = false;
-        else if (from == null) from = v.currentTime;
-        else if (has && ++still >= 4) {
-          this.ownPlayer = this.info.videoId;
-          return this.on.reload?.(this.info.videoId, v.currentTime);
-        }
-      }
       if (!q || v.paused || !this.info || this.lockH == null) { last = q; stuck = 0; return; }
       // Not a single new frame for 8 s while seconds of video wait in the buffer: the decoder took the track and
       // gives nothing back (4K AV1 on some GPUs that say they play it smoothly). Another codec at the same
@@ -1663,9 +1651,8 @@ export class Player {
     if (this.retriedAt && Date.now() - this.retriedAt > 60000) this.retried = 0;
     // Samsung's 2026 TVs refuse some videos in MediaSource (3014), and would again on every try: the TV's own player
     // then, from the same place, for the rest of the visit
-    // An LG TV: when trying again hasn't helped, and for this video only
-    if ((SAMSUNG_TV || (LG_TV && this.retried >= 2)) && d.category === 3 && !this.ownPlayer && this.info) {
-      this.ownPlayer = this.info.videoId;
+    if (SAMSUNG_TV && d.category === 3 && !this.ownPlayer && this.info) {
+      this.ownPlayer = true;
       return this.on.reload?.(this.info.videoId, this.video.currentTime);
     }
     if (this.info && this.retried < 2 && (d.code === 1001 || d.code === 1002 || d.code === 3016 || d.category === 3)) {

@@ -112,40 +112,32 @@ export function initTvHome() {
   // chosen: the focus goes on into the page that opens
   r.addEventListener("click", (e) => { if (e.target.closest("a")) { document.activeElement.blur(); open(false); } });
 
-  // Back to a list: the video that was opened from it has the focus again
-  const left = new Map();
-  let key = history.state?.k || "first";
-  document.addEventListener("click", (e) => {
-    const c = e.target.closest?.("#page .card");
-    if (c) left.set(key, c.dataset.vid || c.dataset.list || "");
-  }, true);
+  // a page that opens has something in focus. Back to where it was left is y/tv.js's part (state.leftAt): waited for here
   let wait = 0;
   addEventListener("routed", () => {
-    key = history.state?.k || "first";
     from = null;
     document.body.classList.remove("tvsearch");
     clearTimeout(wait);
     if (state.route === "watch" || state.route === "shorts") return;
-    const vid = left.get(key);
     let n = 0;
     const look = () => {
       const a = document.activeElement;
       if (a && a !== document.body && a.isConnected && !player_(a)) return;      // it has gone somewhere already
       if ($("#modal")?.classList.contains("show") || document.getElementById("who")) return;
-      const p = $("#page"), was = vid && $(`.card[data-vid="${CSS.escape(vid)}"] .th, .card[data-list="${CSS.escape(vid)}"] .th`, p);
+      const p = $("#page");
       const seen = (x) => x.offsetParent && x.getBoundingClientRect().height > 4;
       // a list starts on its first video, the other pages (and an empty list, once it is clear that it is one) at the top
       const page = /^(you|settings|channels|music)$/.test(state.route) || n > 8;
-      const first = was || (page ? null : $$(".card .th, .card.chan a", p).find(seen)) || (page ? $$("a[href], button:not([disabled]), select", p).find((x) => seen(x) && !x.matches(".clear, .shreset, .del, .logout")) : null);
+      const first = (page ? null : $$(".card .th, .card.chan a", p).find(seen)) || (page ? $$("a[href], button:not([disabled]), select", p).find((x) => seen(x) && !x.matches(".clear, .shreset, .del, .logout")) : null);
       const again = $(".again", p);
       if (again) { again.focus({ preventScroll: true }); return; }           // the page could not be loaded
-      if (first && (was || n > 2 || !vid)) {
+      if (first && (n > 12 || !state.leftAt)) {
         first.focus({ preventScroll: true });
         const b = first.getBoundingClientRect();
         if (b.top < 0 || b.bottom > innerHeight) first.scrollIntoView({ block: "center" });
         return;
       }
-      if (n > 8 && !first) return toRail();                                  // nothing here to go to
+      if (n > 8 && !first && !state.leftAt) return toRail();                                  // nothing here to go to
       if (++n < 20) wait = setTimeout(look, 250);     // the list is still on its way
     };
     wait = setTimeout(look, 120);

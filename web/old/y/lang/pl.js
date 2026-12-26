@@ -181,6 +181,7 @@ var stdin_default = {
   "PIP 모드": "Obraz w obrazie",
   "Return YouTube Dislike 의 추정치": "Szacunek z Return YouTube Dislike",
   "iPhone·iPad 자체 플레이어로 재생해요. 다른 앱 위 PIP 와 AirPlay 가 되고, 화질은 선호 화질 하나로 정해져요 (다음 영상부터 적용)": "Odtwarza we wbudowanym odtwarzaczu iPhone'a lub iPada: działa obraz w obrazie nad innymi aplikacjami i AirPlay, a jakość pozostaje na preferowanym poziomie (od następnego filmu)",
+  "TV 자체 플레이어로 재생해요. 화질은 1080p까지예요. 끄면 4K와 화질 선택을 쓸 수 있어요 (다음 영상부터 적용)": "Odtwarza we własnym odtwarzaczu telewizora, do 1080p. Wyłącz, aby mieć 4K i wybór jakości (od następnego filmu)",
   "Shorts 를 찾지 못했어요": "Nie znaleziono Shorts",
   "TV 모드": "Tryb TV",
   "TV 모드: 방향키로 이동 · 확인으로 선택 · 뒤로로 돌아가기": "Tryb TV: strzałki, by się poruszać · OK, by wybrać · Wstecz, by wrócić",

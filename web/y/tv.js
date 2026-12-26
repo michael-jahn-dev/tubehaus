@@ -254,6 +254,16 @@ export function initTV() {
   if (!on) css?.remove();
   if (on && !css.sheet) css.onload = css.onerror = shown; else shown();
   if (!on) return;
+  // LG's Magic Remote: webOS hands its wheel to the page but doesn't scroll by itself (#578); every other TV does
+  if (/web0s|webos/i.test(navigator.userAgent)) addEventListener("wheel", (e) => {
+    if (e.defaultPrevented || e.ctrlKey) return;
+    e.preventDefault();
+    for (let el = e.target; el && el !== document.body; el = el.parentElement) {
+      const oy = getComputedStyle(el).overflowY;
+      if ((oy === "auto" || oy === "scroll") && el.scrollHeight > el.clientHeight) return el.scrollBy({ top: e.deltaY * 5 });
+    }
+    scrollBy({ top: e.deltaY * 5 });
+  }, { passive: false });
   player.root.setAttribute("tabindex", "0");
   player.root.insertAdjacentHTML("beforeend", `<div class="ytp-tvhint">${$t("↑ 설정 · ↓ 버튼 · ←/→ 10초 · 확인 재생/정지")}</div>`);
   initTvWatch();
@@ -266,17 +276,6 @@ export function initTV() {
   if (!settings.theater) settings.theater = true;
   // back to the lists stops the video (no small corner player on a TV)
   if (settings.miniplayer) settings.miniplayer = false;
-
-  // the wheel of an LG remote: webOS scrolls the boxes in a page with it, but not the page itself
-  addEventListener("wheel", (e) => {
-    if (e.ctrlKey || !e.deltaY || whoOpen() || document.body.classList.contains("tvfull") || state.route === "shorts") return;
-    for (let x = e.target; x && x !== document.body && x.nodeType === 1; x = x.parentElement) {
-      if (x.scrollHeight > x.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(x).overflowY)) return;
-    }
-    e.preventDefault();
-    const d = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * innerHeight : e.deltaY;
-    scrollBy({ top: Math.sign(d) * Math.max(Math.abs(d), innerHeight * 0.22), behavior: "auto" });
-  }, { passive: false });
 
   // the pointer of an LG remote: held on a video, it opens the menu as a held OK does; letting go then opens nothing
   let press = null, drop = false;
@@ -436,12 +435,34 @@ export function initTV() {
     clearTimeout(player.__tvHide);
     player.__tvHide = setTimeout(() => { if (!inBar() && !inTvBar() && !detailsOpen() && !player.menuOpen) player.root.classList.remove("ctl"); }, 1500);
   });
+  // the item each page was left from, so that Back stands on it again (#578); kept while the app is open
+  const left = new Map();
+  addEventListener("focusin", (e) => {
+    const a = e.target.closest?.("#page a[href]"), k = history.state?.k;
+    if (a && k) left.set(k, a.getAttribute("href"));
+  });
   addEventListener("routed", () => {
+    // read now: the first item, chosen below while the page still loads, takes its place
+    const key = history.state?.k, was = left.get(key);
+    state.leftAt = was;                                  // tvhome.js waits for it
     if (state.route !== "watch") setFull(false);
     if (state.route === "watch") { setFull(true); player.root.focus({ preventScroll: true }); }
     setTimeout(() => {
       if (state.route === "watch") { player.root.focus({ preventScroll: true }); return; }
       if (state.route === "shorts") { player.root.focus({ preventScroll: true }); return; }
+      const list = candidates();
+      const first = list.find((el) => el.closest(".card")) || (state.route === "settings" ? list.find((el) => el.closest("#page")) : null);
+      const none = () => !document.activeElement || document.activeElement === document.body;
+      if (first && none()) focusEl(first);
+      if (!was) return;
+      // a list may come in after the page: looked for a few seconds, unless the remote moves on meanwhile
+      const at = document.activeElement;
+      const back = (n) => {
+        if (history.state?.k !== key || (document.activeElement !== at && !none())) return;
+        const el = candidates().find((x) => x.closest("#page") && x.getAttribute("href") === was);
+        if (el) focusEl(el); else if (n) setTimeout(back, 300, n - 1);
+      };
+      back(10);
     }, 350);
   });
   // the menu of a video, which nothing on the screen shows: said once, when the first list is there

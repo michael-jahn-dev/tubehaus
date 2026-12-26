@@ -182,6 +182,7 @@ export default {
  "PIP 모드": "Picture-in-picture",
  "Return YouTube Dislike 의 추정치": "Estimativa do Return YouTube Dislike",
  "iPhone·iPad 자체 플레이어로 재생해요. 다른 앱 위 PIP 와 AirPlay 가 되고, 화질은 선호 화질 하나로 정해져요 (다음 영상부터 적용)": "Reproduz com o player do próprio iPhone ou iPad: Picture-in-Picture sobre outros apps e AirPlay funcionam, e a qualidade fica na sua preferida (a partir do próximo vídeo)",
+ "TV 자체 플레이어로 재생해요. 화질은 1080p까지예요. 끄면 4K와 화질 선택을 쓸 수 있어요 (다음 영상부터 적용)": "Reproduz com o player da própria TV, em até 1080p. Desative para ter 4K e escolher a qualidade (a partir do próximo vídeo)",
  "Shorts 를 찾지 못했어요": "Nenhum Shorts encontrado",
  "TV 모드": "Modo TV",
  "TV 모드: 방향키로 이동 · 확인으로 선택 · 뒤로로 돌아가기": "Modo TV: setas para mover · OK para escolher · Voltar para retornar",

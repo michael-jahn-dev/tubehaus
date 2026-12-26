@@ -356,6 +356,15 @@ function initTV() {
   if (on && !css.sheet) css.onload = css.onerror = shown;
   else shown();
   if (!on) return;
+  if (/web0s|webos/i.test(navigator.userAgent)) addEventListener("wheel", (e) => {
+    if (e.defaultPrevented || e.ctrlKey) return;
+    e.preventDefault();
+    for (let el = e.target; el && el !== document.body; el = el.parentElement) {
+      const oy = getComputedStyle(el).overflowY;
+      if ((oy === "auto" || oy === "scroll") && el.scrollHeight > el.clientHeight) return el.scrollBy({ top: e.deltaY * 5 });
+    }
+    scrollBy({ top: e.deltaY * 5 });
+  }, { passive: false });
   player.root.setAttribute("tabindex", "0");
   player.root.insertAdjacentHTML("beforeend", `<div class="ytp-tvhint">${$t("↑ 설정 · ↓ 버튼 · ←/→ 10초 · 확인 재생/정지")}</div>`);
   initTvWatch();
@@ -367,15 +376,6 @@ function initTV() {
   }
   if (!settings.theater) settings.theater = true;
   if (settings.miniplayer) settings.miniplayer = false;
-  addEventListener("wheel", (e) => {
-    if (e.ctrlKey || !e.deltaY || whoOpen() || document.body.classList.contains("tvfull") || state.route === "shorts") return;
-    for (let x = e.target; x && x !== document.body && x.nodeType === 1; x = x.parentElement) {
-      if (x.scrollHeight > x.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(x).overflowY)) return;
-    }
-    e.preventDefault();
-    const d = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * innerHeight : e.deltaY;
-    scrollBy({ top: Math.sign(d) * Math.max(Math.abs(d), innerHeight * 0.22), behavior: "auto" });
-  }, { passive: false });
   let press = null, drop = false;
   addEventListener("pointerdown", (e) => {
     var _a2, _b2;
@@ -605,7 +605,16 @@ function initTV() {
       if (!inBar() && !inTvBar() && !detailsOpen() && !player.menuOpen) player.root.classList.remove("ctl");
     }, 1500);
   });
+  const left = /* @__PURE__ */ new Map();
+  addEventListener("focusin", (e) => {
+    var _a2, _b2, _c;
+    const a = (_b2 = (_a2 = e.target).closest) == null ? void 0 : _b2.call(_a2, "#page a[href]"), k = (_c = history.state) == null ? void 0 : _c.k;
+    if (a && k) left.set(k, a.getAttribute("href"));
+  });
   addEventListener("routed", () => {
+    var _a2;
+    const key = (_a2 = history.state) == null ? void 0 : _a2.k, was = left.get(key);
+    state.leftAt = was;
     if (state.route !== "watch") setFull(false);
     if (state.route === "watch") {
       setFull(true);
@@ -620,6 +629,20 @@ function initTV() {
         player.root.focus({ preventScroll: true });
         return;
       }
+      const list = candidates();
+      const first = list.find((el) => el.closest(".card")) || (state.route === "settings" ? list.find((el) => el.closest("#page")) : null);
+      const none = () => !document.activeElement || document.activeElement === document.body;
+      if (first && none()) focusEl(first);
+      if (!was) return;
+      const at = document.activeElement;
+      const back2 = (n) => {
+        var _a3;
+        if (((_a3 = history.state) == null ? void 0 : _a3.k) !== key || document.activeElement !== at && !none()) return;
+        const el = candidates().find((x) => x.closest("#page") && x.getAttribute("href") === was);
+        if (el) focusEl(el);
+        else if (n) setTimeout(back2, 300, n - 1);
+      };
+      back2(10);
     }, 350);
   });
   if (!local.get("tvHold", false)) addEventListener("focusin", function hint(e) {
