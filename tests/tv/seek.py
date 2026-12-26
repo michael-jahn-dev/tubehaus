@@ -3,7 +3,7 @@ from common import *
 async def main():
   async with async_playwright() as pw:
     b=await pw.chromium.launch(executable_path=CHROME,args=["--no-sandbox","--autoplay-policy=no-user-gesture-required"])
-    c=await ctx(b,1920,1080,TV); await c.add_init_script("window.PalmSystem={deviceInfo:JSON.stringify({uhd:true,screenWidth:3840,screenHeight:2160,platformVersion:'10'})}"); await c.add_init_script("(()=>{const s=JSON.parse(localStorage.getItem('yt.settings'));s.nativeLg=false;localStorage.setItem('yt.settings',JSON.stringify(s))})()"); p=await pg(c); await p.goto(O+"/"); await p.wait_for_timeout(1200); await login(p,"mija")
+    c=await ctx(b,1920,1080,TV); await c.add_init_script("window.PalmSystem={deviceInfo:JSON.stringify({uhd:true,screenWidth:3840,screenHeight:2160,platformVersion:'10'})}"); p=await pg(c); await p.goto(O+"/"); await p.wait_for_timeout(1200); await login(p,"mija")
     P=lambda x:p.evaluate(f"(async()=>{{const {{player}}=await import('/y/core.js');return {x}}})()")
     async def k(*a):
         for x in a: await p.keyboard.press(x); await p.wait_for_timeout(120)

@@ -75,8 +75,8 @@ const DEFAULTS = {
   // the same for Shorts, picked there (#465)
   buffer: 0,
   // seconds to buffer ahead; 0 = automatic
-  nativeLg: true,
-  // LG TVs: play with the TV's own player (#684), in H.264 and so up to 1080p; off: Shaka, 4K and a choice of quality
+  nativeLg: false,
+  // LG TVs: always play with the TV's own player (#684), in H.264 and so up to 1080p; off: only a video that won't start
   nativeIphone: true,
   // iPhone and iPad: play with the device's own player (Picture-in-Picture over other apps, AirPlay)
   captions: false,
