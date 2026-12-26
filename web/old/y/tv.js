@@ -1,10 +1,10 @@
 var _a, _b;
 import { $t } from "./i18n.js";
-import { $, $$, settings, toast, icon, local } from "./util.js";
+import { $, $$, esc, settings, toast, icon, local } from "./util.js";
 import { initTvHome, toRail, fromRail, searchOpen, closeSearch } from "./tvhome.js";
 import { whoOpen, whoBack } from "./people.js";
 import { initTvWatch, watchKey, inTvBar, hideBar, scrubEnd, endBack, detailsOpen, closeDetails } from "./tvwatch.js";
-import { player, state, prefetch, closePopup, known, videoMenu } from "./core.js";
+import { player, state, prefetch, closePopup, popup, known, videoMenu } from "./core.js";
 const UA = navigator.userAgent;
 function isTV() {
   const s = settings.tv || "auto";
@@ -46,6 +46,7 @@ function reachable() {
   const root = scope();
   return $$(FOCUSABLE, root).filter((el) => {
     if (root === document && el.closest("#guide, #modal, #popup, #mast, .ytp")) return false;
+    if (root === document && el.closest(".post")) return el.matches(".post");
     const card = el.closest(".card");
     return !card || card.classList.contains("chan") || el.matches(".th");
   });
@@ -65,6 +66,13 @@ function move(dir, from, repeat = false) {
     if (!first) return false;
     focusEl(first);
     return true;
+  }
+  if (cur.matches(".post") && (dir === "down" || dir === "up")) {
+    const r = cur.getBoundingClientRect(), more = dir === "down" ? r.bottom - innerHeight + 40 : 40 - r.top;
+    if (r.height > innerHeight - 80 && more > 8) {
+      scrollBy({ top: Math.min(more, innerHeight * 0.6) * (dir === "down" ? 1 : -1), behavior: repeat ? "auto" : "smooth" });
+      return true;
+    }
   }
   const rail = $("#mguide"), inside = rail.contains(cur), side = document.documentElement.dir === "rtl" ? ["right", "left"] : ["left", "right"];
   if (inside && dir === side[0]) return true;
@@ -121,9 +129,27 @@ function focusEl(el, repeat = false) {
     el.scrollIntoView({ block: "nearest", inline: "nearest" });
     return;
   }
+  if (el.matches(".post") && r.height > innerHeight - 80) {
+    scrollTo({ top: scrollY + r.top - 40, behavior: repeat ? "auto" : "smooth" });
+    return;
+  }
   if (r.top < 80 || r.bottom > innerHeight - 40 || s && (r.left < s.left + 8 || r.right > s.right - 8)) boxOf(el).scrollIntoView({ block: "center", inline: "nearest", behavior: repeat ? "auto" : "smooth" });
   const id = (_a2 = el.closest("[data-vid]")) == null ? void 0 : _a2.dataset.vid;
   if (id) prefetch(id);
+}
+function openPost(post) {
+  var _a2;
+  const to = $$(".card .th, .pc a[href]", post);
+  if (to.length < 2) {
+    (_a2 = to[0]) == null ? void 0 : _a2.click();
+    return;
+  }
+  popup(
+    post,
+    to.map((a, i) => `<div class="mi" data-a="${i}">${icon(a.matches(".th") ? "play" : "link")}<span dir="auto">${esc((a.matches(".th") ? $(".t", a.closest(".card")).textContent : a.textContent).trim())}</span></div>`).join(""),
+    (i) => to[i].click(),
+    { align: "left" }
+  );
 }
 function back() {
   var _a2, _b2, _c;
@@ -369,6 +395,7 @@ function initTV() {
   player.root.insertAdjacentHTML("beforeend", `<div class="ytp-tvhint">${$t("↑ 설정 · ↓ 버튼 · ←/→ 10초 · 확인 재생/정지")}</div>`);
   initTvWatch();
   initTvHome();
+  new MutationObserver(() => document.body.classList.toggle("tvctl", player.root.classList.contains("ctl"))).observe(player.root, { attributes: true, attributeFilter: ["class"] });
   new MutationObserver(tvifyMenu).observe(player.root.querySelector(".ytp-menu"), { childList: true, attributes: true, attributeFilter: ["class"] });
   if (!settings.tvThemed) {
     settings.tvThemed = true;
@@ -431,7 +458,7 @@ function initTV() {
     if (!opened && t && document.activeElement === t && !((_a2 = $("#modal")) == null ? void 0 : _a2.classList.contains("show")) && !((_b2 = $("#popup")) == null ? void 0 : _b2.classList.contains("show"))) t.click();
   }, true);
   addEventListener("keydown", (e) => {
-    var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n;
+    var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o;
     const k = e.key;
     const isConfirm = k === "Enter" || k === "Accept" || k === "Select";
     if (!isConfirm) clearHold();
@@ -585,7 +612,12 @@ function initTV() {
       }
       return;
     }
-    if (isConfirm && !e.repeat && ((_n = t == null ? void 0 : t.matches) == null ? void 0 : _n.call(t, "[data-tvfocus], input[type=checkbox], input[type=radio]"))) {
+    if (isConfirm && ((_n = t == null ? void 0 : t.matches) == null ? void 0 : _n.call(t, ".post"))) {
+      e.preventDefault();
+      if (!e.repeat) openPost(t);
+      return;
+    }
+    if (isConfirm && !e.repeat && ((_o = t == null ? void 0 : t.matches) == null ? void 0 : _o.call(t, "[data-tvfocus], input[type=checkbox], input[type=radio]"))) {
       e.preventDefault();
       t.click();
     }

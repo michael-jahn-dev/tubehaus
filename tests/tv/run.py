@@ -9,7 +9,7 @@ import hashlib, json, os, secrets, shutil, subprocess, sys, tempfile, time, urll
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT, CACHE = os.path.join(HERE, "../.."), os.path.join(HERE, ".cache")
-SUITES = ["parity", "pages", "home", "watch", "seek", "accounts", "small", "wheel"]
+SUITES = ["parity", "pages", "home", "watch", "seek", "accounts", "small", "wheel", "posts"]
 # pages: "Watch later" with videos in it, and a server that lets guests in (once more without)
 RUNS = {"pages": [{"WL": "1", "GUEST": "1", "HT_GUESTS": "1"}, {"WL": "1"}], "parity": [{"WL": "1"}]}
 PASSWORD = secrets.token_hex(8)

@@ -2,11 +2,11 @@
 // Arrows = move to the nearest item (spatial navigation), OK = click, Back = previous screen.
 // On the watch page the player fills the screen: left/right = 10 s, OK = play/pause, down = into the control bar.
 import { $t } from "./i18n.js";
-import { $, $$, settings, toast, icon, local } from "./util.js";
+import { $, $$, esc, settings, toast, icon, local } from "./util.js";
 import { initTvHome, toRail, fromRail, searchOpen, closeSearch } from "./tvhome.js";
 import { whoOpen, whoBack } from "./people.js";
 import { initTvWatch, watchKey, inTvBar, hideBar, scrubEnd, endBack, detailsOpen, closeDetails } from "./tvwatch.js";
-import { player, state, prefetch, closePopup, known, videoMenu } from "./core.js";
+import { player, state, prefetch, closePopup, popup, known, videoMenu } from "./core.js";
 
 const UA = navigator.userAgent;
 export function isTV() {
@@ -55,6 +55,8 @@ function reachable() {
   return $$(FOCUSABLE, root).filter((el) => {
     if (root === document && el.closest("#guide, #modal, #popup, #mast, .ytp")) return false;   // the player has its own keys
     // one stop per card, on the thumbnail (stopping on title and channel links too means far too many presses)
+    // a post of a channel is one stop too; OK opens what it links to (openPost)
+    if (root === document && el.closest(".post")) return el.matches(".post");
     const card = el.closest(".card");
     return !card || card.classList.contains("chan") || el.matches(".th");
   });
@@ -72,6 +74,14 @@ function move(dir, from, repeat = false) {
     if (!first) return false;
     focusEl(first);
     return true;
+  }
+  // a post higher than the screen: first through it, then on to the next one
+  if (cur.matches(".post") && (dir === "down" || dir === "up")) {
+    const r = cur.getBoundingClientRect(), more = dir === "down" ? r.bottom - innerHeight + 40 : 40 - r.top;
+    if (r.height > innerHeight - 80 && more > 8) {
+      scrollBy({ top: Math.min(more, innerHeight * .6) * (dir === "down" ? 1 : -1), behavior: repeat ? "auto" : "smooth" });
+      return true;
+    }
   }
   // the rail at the side is a place of its own: up and down stay in it, right goes back into the page
   const rail = $("#mguide"), inside = rail.contains(cur), side = document.documentElement.dir === "rtl" ? ["right", "left"] : ["left", "right"];
@@ -111,11 +121,20 @@ function focusEl(el, repeat = false) {
   const r = rectOf(el), strip = el.closest(".hrow, .chips, .sub-strip, .shorts-row, .m-hrow, .h2-cont-row"), s = strip && strip.getBoundingClientRect();
   // in a dialog or a menu that scrolls by itself
   if (el.closest("#modal, #popup")) { el.scrollIntoView({ block: "nearest", inline: "nearest" }); return; }
+  if (el.matches(".post") && r.height > innerHeight - 80) { scrollTo({ top: scrollY + r.top - 40, behavior: repeat ? "auto" : "smooth" }); return; }
   // scroll it to about the middle (so the header does not cover it)
   // (held down it jumps: an animation started anew at every step only stutters)
   if (r.top < 80 || r.bottom > innerHeight - 40 || (s && (r.left < s.left + 8 || r.right > s.right - 8))) boxOf(el).scrollIntoView({ block: "center", inline: "nearest", behavior: repeat ? "auto" : "smooth" });
   const id = el.closest("[data-vid]")?.dataset.vid;
   if (id) prefetch(id);
+}
+
+// OK on a post: its video or its link; with several of them a menu to choose from
+function openPost(post) {
+  const to = $$(".card .th, .pc a[href]", post);
+  if (to.length < 2) { to[0]?.click(); return; }
+  popup(post, to.map((a, i) => `<div class="mi" data-a="${i}">${icon(a.matches(".th") ? "play" : "link")}<span dir="auto">${esc((a.matches(".th") ? $(".t", a.closest(".card")).textContent : a.textContent).trim())}</span></div>`).join(""),
+    (i) => to[i].click(), { align: "left" });
 }
 
 // close the top layer first; with nothing left to close go back. On the first screen return "exit" (the TV app quits)
@@ -268,6 +287,8 @@ export function initTV() {
   player.root.insertAdjacentHTML("beforeend", `<div class="ytp-tvhint">${$t("↑ 설정 · ↓ 버튼 · ←/→ 10초 · 확인 재생/정지")}</div>`);
   initTvWatch();
   initTvHome();
+  // short messages make room for the player's bar (tv.css)
+  new MutationObserver(() => document.body.classList.toggle("tvctl", player.root.classList.contains("ctl"))).observe(player.root, { attributes: true, attributeFilter: ["class"] });
   // make the items of the player's settings menu reachable by remote whenever it opens or changes
   new MutationObserver(tvifyMenu).observe(player.root.querySelector(".ytp-menu"), { childList: true, attributes: true, attributeFilter: ["class"] });
   // TVs default to the dark theme (once; after that the setting wins)
@@ -417,6 +438,7 @@ export function initTV() {
       }
       return;
     }
+    if (isConfirm && t?.matches?.(".post")) { e.preventDefault(); if (!e.repeat) openPost(t); return; }
     if (isConfirm && !e.repeat && t?.matches?.("[data-tvfocus], input[type=checkbox], input[type=radio]")) { e.preventDefault(); t.click(); }
   }, true);
 

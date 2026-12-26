@@ -128,7 +128,7 @@ export function initTvHome() {
       const seen = (x) => x.offsetParent && x.getBoundingClientRect().height > 4;
       // a list starts on its first video, the other pages (and an empty list, once it is clear that it is one) at the top
       const page = /^(you|settings|channels|music)$/.test(state.route) || n > 8;
-      const first = (page ? null : $$(".card .th, .card.chan a", p).find(seen)) || (page ? $$("a[href], button:not([disabled]), select", p).find((x) => seen(x) && !x.matches(".clear, .shreset, .del, .logout")) : null);
+      const first = (page ? null : $$(".post, .card .th, .card.chan a", p).find(seen)) || (page ? $$("a[href], button:not([disabled]), select", p).find((x) => seen(x) && !x.matches(".clear, .shreset, .del, .logout")) : null);
       const again = $(".again", p);
       if (again) { again.focus({ preventScroll: true }); return; }           // the page could not be loaded
       if (first && (n > 12 || !state.leftAt)) {

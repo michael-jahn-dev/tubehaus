@@ -524,7 +524,7 @@ async function channel(page, m, alive) {
       const r = await api(`/api/v1/channels/${ucid}/community`, { ttl: 6e5 });
       body.innerHTML = `<div class="posts">${(r.comments || []).map((p) => {
         var _a2, _b2, _c2;
-        return `<div class="post">${avatar(av, "sm")}<div><b dir="auto">${esc(p.author)}</b> <span class="s">${esc(p.publishedText || "")}</span>
+        return `<div class="post"${document.documentElement.classList.contains("tv") ? ` data-tvfocus tabindex="0"` : ""}>${avatar(av, "sm")}<div><b dir="auto">${esc(p.author)}</b> <span class="s">${esc(p.publishedText || "")}</span>
         <div class="pc">${safeHtml(p.contentHtml || esc(p.content))}</div>
         ${((_a2 = p.attachment) == null ? void 0 : _a2.imageThumbnails) ? `<img class="pimg" loading="lazy" src="${esc(pickThumb(p.attachment.imageThumbnails, 600))}">` : ""}
         ${((_b2 = p.attachment) == null ? void 0 : _b2.type) === "video" && p.attachment.videoId ? card(remember([normVideo(p.attachment)])[0], "row") : ""}

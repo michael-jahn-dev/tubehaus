@@ -79,8 +79,12 @@ class H(BaseHTTPRequestHandler):
         if p.startswith("/api/v1/search"): return self.out(json.dumps([{"type":"channel","author":"Nachtzug","authorId":"UC%022d"%3,"subCount":128000,"videoCount":44,"authorThumbnails":[{"url":"/av/3.svg","width":176}],"description":"Reisen auf Schienen"},{"type":"playlist","title":"Alle Nachtzugreisen","playlistId":"PL1","author":"Nachtzug","videoCount":12,"videos":[{"videoId":"vid00000003"}]}]+[V(v) for v in feed]),"application/json")
         m=re.match(r"/api/v1/channels/(UC\d+)(/\w+)?",p)
         if m:
+            if m[2]=="/community":
+                T=[{"url":"/vi/vid00000004/hq720.jpg","width":1280,"height":1280}]; L="Neue Folge am Freitag. Was wollt ihr als Naechstes sehen? "*6
+                A=[None,{"type":"image","imageThumbnails":T},{"type":"video",**V(feed[2])},{"type":"multiImage","images":[T,T,T],"imageThumbnails":T},{"type":"poll","totalVotes":1200,"choices":[{"text":"Norwegen"},{"text":"Schweden"},{"text":"Schottland"}]}]
+                return self.out(json.dumps({"authorId":m[1],"comments":[{"author":"Nachtzug","commentId":"p%d"%k,"content":L,"contentHtml":L+'<br><a href="/watch?v=vid00000006">Zum Video</a>',"publishedText":"vor %d Tagen"%(k+1),"published":now-86400*(k+1),"likeCount":1240-k,"replyCount":12,**({"attachment":a} if a else {})} for k,a in enumerate(A*2)]}),"application/json")
             if m[2]: return self.out(json.dumps({"videos":[V(v) for v in feed],"playlists":[]}),"application/json")
-            return self.out(json.dumps({"author":"Nachtzug","authorId":m[1],"subCount":128000,"videoCount":44,"authorThumbnails":[{"url":"/av/3.svg","width":176}],"authorBanners":[],"description":"Reisen auf Schienen","tabs":["videos","shorts","playlists"],"latestVideos":[V(v) for v in feed]}),"application/json")
+            return self.out(json.dumps({"author":"Nachtzug","authorId":m[1],"subCount":128000,"videoCount":44,"authorThumbnails":[{"url":"/av/3.svg","width":176}],"authorBanners":[],"description":"Reisen auf Schienen","tabs":["videos","shorts","playlists","community"],"latestVideos":[V(v) for v in feed]}),"application/json")
         if p.startswith("/api/v1/comments/"):
             LOG.append([self.path])
             n=int(q.get("continuation","p0")[1:]) if q.get("continuation","p0")[0]=="p" else -1

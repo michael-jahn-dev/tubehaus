@@ -976,7 +976,9 @@ html.tv { --mastc: 64px; }
 html.tv body { font-size: 17px; }
 html.tv :focus { outline: none; }
 html.tv a:focus, html.tv button:focus, html.tv input:focus, html.tv select:focus, html.tv [data-tvfocus]:focus {
-  outline: 4px solid #3ea6ff; outline-offset: 3px; border-radius: 10px; }
+  outline: 4px solid #3ea6ff; outline-offset: 3px; }
+/* only what has no shape of its own: a round button stays round */
+:where(html.tv) :where(a, button, input, select, [data-tvfocus]):where(:focus) { border-radius: 10px; }
 html.tv .card .th:focus { outline: 4px solid #fff; outline-offset: 4px; border-radius: 6px; transform: scale(1.05); z-index: 2;
   box-shadow: 0 10px 34px rgba(0,0,0,.55); transition: transform .12s; }
 html.tv .card .th { transition: transform .12s; }
