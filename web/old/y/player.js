@@ -317,7 +317,13 @@ class Player {
       this.releaseNative();
       this.sp.configure("streaming.bufferingGoal", this.live ? 30 : +settings.buffer || (TV_DEVICE ? 20 : settings.dataSaver ? 30 : 120));
       this.sp.configure("abr.restrictions.maxHeight", this.live ? Infinity : this.capHeight());
-      if (TV_DEVICE) this.sp.configure({ streaming: { segmentPrefetchLimit: 2, bufferBehind: 10 } });
+      if (TV_DEVICE) {
+        this.sp.configure({ streaming: { segmentPrefetchLimit: 1, bufferBehind: 10 } });
+        this.video.addEventListener("playing", () => {
+          var _a3;
+          if (this.info === info) (_a3 = this.sp) == null ? void 0 : _a3.configure("streaming.segmentPrefetchLimit", 2);
+        }, { once: true });
+      }
       const src = this.live ? info.hlsUrl.replace(/^https?:\/\/[^/]+/, "") : `/api/p/dash/${info.videoId}.mpd`;
       const pre = !this.live && !start ? this.takePreload(info.videoId) : null;
       try {

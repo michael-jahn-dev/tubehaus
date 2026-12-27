@@ -347,7 +347,12 @@ export class Player {
       this.sp.configure("streaming.bufferingGoal", this.live ? 30 : +settings.buffer || (TV_DEVICE ? 20 : settings.dataSaver ? 30 : 120));
       // the cap applies from the first segment (so a TV does not start with 4K/8K and switch late)
       this.sp.configure("abr.restrictions.maxHeight", this.live ? Infinity : this.capHeight());
-      if (TV_DEVICE) this.sp.configure({ streaming: { segmentPrefetchLimit: 2, bufferBehind: 10 } });
+      if (TV_DEVICE) {
+        // one piece at a time until there's a picture: in 4K the first is 10 MB and more, nothing shows before all of it is
+        // here, and the second one fetched along with it took half the connection (9 s instead of 5 at 25 Mbit/s)
+        this.sp.configure({ streaming: { segmentPrefetchLimit: 1, bufferBehind: 10 } });
+        this.video.addEventListener("playing", () => { if (this.info === info) this.sp?.configure("streaming.segmentPrefetchLimit", 2); }, { once: true });
+      }
       // VOD: the server's own list (every quality, VP9 too); the companion's list (MP4 only, so up to 1080p
       // on many videos) only if that fails, e.g. on an older server
       const src = this.live ? info.hlsUrl.replace(/^https?:\/\/[^/]+/, "") : `/api/p/dash/${info.videoId}.mpd`;
