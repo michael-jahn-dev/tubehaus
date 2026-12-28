@@ -8,7 +8,7 @@ async def main():
     async def wheel(n): 
         await p.mouse.move(900,600); y=await Y(); await p.mouse.wheel(0,400); await p.wait_for_timeout(500); d=await Y()-y; ok("Rad "+n,d>50,(d,await p.evaluate("[document.body.className,document.documentElement.className,getComputedStyle(document.body).overflow,getComputedStyle(document.documentElement).overflow,document.documentElement.scrollHeight]"))); 
     await p.goto(O+"/feed/subscriptions"); await p.wait_for_timeout(1800); await wheel("Liste"); await p.click(".card .th >> nth=4"); await p.wait_for_timeout(2500); await p.keyboard.press("Escape"); await p.wait_for_timeout(1500); await wheel("nach Video")
-    await p.click("#mguide .me"); await p.keyboard.press("Escape"); await wheel("nach Auswahl")
+    await p.click("#mguide .me"); await p.keyboard.press("Escape"); await p.evaluate("scrollTo(0,0)"); await wheel("nach Auswahl")
     for r in ("/settings","/feed/you","/feed/subscriptions"):
         await p.goto(O+r); await p.wait_for_timeout(1800); await wheel(r)
     await p.goto(O+"/watch?v=vid00000003"); await p.wait_for_timeout(3000); await p.keyboard.press("ArrowDown"); await p.keyboard.press("ArrowDown"); await p.wait_for_timeout(400); await p.mouse.move(1500,600); await p.evaluate("document.querySelector('#tvd .txt-more')?.click()"); await p.evaluate("document.querySelector('#tvd .tvd-p').scrollTop=0"); await p.mouse.wheel(0,300); await p.wait_for_timeout(400); ok("Rad Details",await p.evaluate("document.querySelector('.tvd-p').scrollTop")>50)
