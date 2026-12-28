@@ -975,6 +975,7 @@ export default {
  "파일에서…": "Aus einer Datei…",
  "사진을 열 수 없어요": "Das Bild ließ sich nicht öffnen",
  "동영상에서 확인을 길게 누르면 메뉴가 열려요": "OK auf einem Video gedrückt halten öffnet sein Menü",
+ "동영상이 작은 화면으로 계속 재생돼요. 줄의 오른쪽 끝에서 오른쪽을 누르면 그리로 가요": "Das Video läuft klein weiter. Um hinzukommen, drücke am Ende einer Reihe noch einmal nach rechts",
  "서버에 연결할 수 없어요. 네트워크를 확인하고 다시 시도하세요": "Der Server ist nicht erreichbar. Prüfe das Netzwerk und versuche es erneut",
  "모두 읽음으로 표시": "Alle gelesen",
 };
